@@ -237,14 +237,14 @@ RULES: list[Rule] = [
         id="new-dependency", title="New dependency", severity="low", category="design", research="new-dependency",
         patterns=(
             P(r"^\s*\"(@?[\w.-]+(?:/[\w.-]+)?)\"\s*:\s*\"[\^~]?\d", where="any", path=r"(^|/)package\.json$", unless=r"\"(?:version|node|npm|pnpm)\""),
-            P(r"^\s*\"[A-Za-z0-9_.-]+\s*(?:\[[^\]]*\])?\s*[<>=~!]=?", where="any", path=r"(^|/)pyproject\.toml$"),
+            P(r"^\s*\"[A-Za-z][A-Za-z0-9_.-]*\s*(?:\[[^\]]*\])?\s*(?:[<>=~!]=|[<>])\s*\d", where="any", path=r"(^|/)pyproject\.toml$"),
         ),
         message="Adds a dependency ({match}). Check the platform or an existing package doesn't already do this.",
         why="Every dependency is code you ship, audit and upgrade forever. Models add packages for things the standard library already does.",
         fix="Use the standard library or a package you already have, or say in the PR why this one earns its place.",
         bad='"is-odd": "^3.0.1"', good="const isOdd = (n) => n % 2 === 1;",
-        hits=(("package.json", '{\n  "dependencies": {\n    "is-odd": "^3.0.1"\n  }\n}'),),
-        clean=(("package.json", '{\n  "version": "1.0.0"\n}'),),
+        hits=(("package.json", '{\n  "dependencies": {\n    "is-odd": "^3.0.1"\n  }\n}'), ("pyproject.toml", 'dependencies = [\n  "httpx>=0.27",\n]\n')),
+        clean=(("package.json", '{\n  "version": "1.0.0"\n}'), ("pyproject.toml", 'addopts = [\n  "--basetemp=",\n  "--override-ini=x",\n]\n')),
     ),
     Rule(
         id="env-read", title="Environment read deep in code", severity="low", category="design", research="hardcoded-config", scope="prod",
