@@ -427,7 +427,7 @@ function drawRail(measure = true) {
     railQueued = false;
     const cv = $("#rail"), sc = $("#scroller"), doc = $("#doc");
     const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, hgt = cv.clientHeight;
-    if (!w || !hgt) return;
+    if (!w || !hgt || hgt > 4096) return;  // the rail is one viewport tall; anything taller means layout is broken
     const css = getComputedStyle(document.documentElement);
     const col = (v) => css.getPropertyValue(v).trim();
     const total = Math.max(doc.scrollHeight, 1), k = hgt / total;

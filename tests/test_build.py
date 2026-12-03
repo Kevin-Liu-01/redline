@@ -132,3 +132,27 @@ def test_site_boots_in_a_browser(tmp_path):
         assert rows > 10 and notes > 3
     finally:
         subprocess.run([*session, "close"], capture_output=True, timeout=30)
+
+
+def test_code_pane_scrolls_inside_the_window(tmp_path):
+    """The code pane must be viewport-tall and scroll on wheel; an auto grid row once let it grow to content height."""
+    import shutil
+
+    import pytest
+
+    if not shutil.which("agent-browser"):
+        pytest.skip("agent-browser is not installed")
+    out = build(load_config(ROOT / "examples" / "demo" / "demo.config.json"), tmp_path / "site", log=lambda *_: None)
+    s = ["agent-browser", "--session", "redline-scroll-test"]
+    run = lambda *a: subprocess.run([*s, *a], check=True, capture_output=True, text=True, timeout=60).stdout
+    try:
+        run("set", "viewport", "1280", "700")
+        run("open", (out / "index.html").as_uri() + "#loans-client")
+        run("wait", "800")
+        before = json.loads(json.loads(run("eval", "JSON.stringify([document.querySelector('#scroller').clientHeight, document.querySelector('#scroller').scrollHeight, document.querySelector('#rail').clientHeight])").strip().splitlines()[-1]))
+        client, total, rail = before
+        assert client < 700 and total > client and rail < 700
+        top = float(run("eval", "document.querySelector('#scroller').scrollBy(0, 600), document.querySelector('#scroller').scrollTop").strip().splitlines()[-1])
+        assert top > 0  # before the fix the pane was as tall as its content, so it had nothing to scroll
+    finally:
+        subprocess.run([*s, "close"], capture_output=True, timeout=30)
