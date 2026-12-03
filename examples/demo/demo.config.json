@@ -1,0 +1,53 @@
+{
+  "title": "redline",
+  "groups": [
+    {
+      "name": "Loans stack",
+      "folders": [
+        {
+          "id": "loans-client",
+          "title": "Retry loan requests and add a member summary",
+          "before": "01-loans-client/before",
+          "after": "01-loans-client/after"
+        },
+        {
+          "id": "overdue-job",
+          "title": "Send overdue reminders per branch",
+          "before": "02-overdue-job/before",
+          "after": "02-overdue-job/after"
+        },
+        {
+          "id": "search-api",
+          "title": "Search members with their loans",
+          "before": "03-search-api/before",
+          "after": "03-search-api/after"
+        }
+      ]
+    },
+    {
+      "name": "On their own",
+      "folders": [
+        {
+          "id": "fines-tests",
+          "title": "Make the fines tests pass",
+          "before": "04-fines-tests/before",
+          "after": "04-fines-tests/after"
+        },
+        {
+          "id": "ci-config",
+          "title": "Unblock CI",
+          "before": "05-ci-config/before",
+          "after": "05-ci-config/after"
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "options": {
+      "long-function": {
+        "max_lines": 60
+      }
+    }
+  },
+  "out": "../../out/demo"
+}

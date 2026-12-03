@@ -1,0 +1,9 @@
+{
+  "name": "bookshelf",
+  "private": true,
+  "dependencies": {
+    "is-number": "^7.0.0",
+    "left-pad": "latest",
+    "zod": "^3.23.8"
+  }
+}

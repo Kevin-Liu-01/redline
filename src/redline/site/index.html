@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>{{title}}</title>
+<script>try{var t=localStorage.getItem("rl:theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!--ICONS-->
+<div class="app" id="app">
+  <aside class="side" id="side" aria-label="Changes"></aside>
+  <main class="main" id="main">
+    <header class="bar" id="bar"></header>
+    <div class="scroller" id="scroller"><div class="doc" id="doc"></div></div>
+    <canvas class="rail" id="rail" aria-label="Map of changes and flags" role="img"></canvas>
+  </main>
+  <aside class="panel" id="panel" aria-label="Findings"></aside>
+</div>
+<div class="scrim" id="scrim"></div>
+<dialog class="modal" id="modal"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>window.MANIFEST=/*MANIFEST*/null;</script>
+<script src="app.js"></script>
+</body>
+</html>

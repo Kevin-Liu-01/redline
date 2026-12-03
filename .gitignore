@@ -1,0 +1,18 @@
+# Build output
+out/
+dist/
+build/
+*.egg-info/
+
+# Local configs hold private repos, word lists and rules: never commit them
+redline.config.json
+*.local.json
+redline.local/
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+*.pyc
+
+.DS_Store

@@ -1,0 +1,46 @@
+{
+  "title": "redline",
+  "repo": "../my-app",
+  "github": "my-org/my-app",
+  "fetch": true,
+  "out": "out",
+  "groups": [
+    { "name": "Auth stack", "prs": [412, 413, 415] },
+    { "name": "Local work", "ranges": [{ "title": "Search rewrite", "base": "main", "head": "search-v2" }] },
+    { "name": "Experiments", "folders": [{ "title": "Two copies", "before": "./old-copy", "after": "./new-copy" }] }
+  ],
+  "words": [
+    {
+      "id": "client-name",
+      "title": "Client name",
+      "words": ["Globex", "Initech"],
+      "severity": "high",
+      "why": "Client names must not appear in shared code, tests or fixtures.",
+      "fix": "Use a neutral name like `acme`."
+    }
+  ],
+  "rules": {
+    "disable": ["em-dash"],
+    "severity": { "todo-marker": "medium" },
+    "options": {
+      "long-function": { "max_lines": 80 },
+      "deep-nesting": { "max_depth": 4 },
+      "many-params": { "max_params": 5 },
+      "long-file": { "max_lines": 600 },
+      "duplicate-block": { "min_lines": 6 }
+    },
+    "custom": [
+      {
+        "id": "no-lodash",
+        "title": "lodash import",
+        "pattern": "from [\"']lodash[\"']",
+        "where": "any",
+        "languages": ["ts"],
+        "severity": "low",
+        "why": "The platform covers what we used lodash for, and it adds weight to every bundle.",
+        "fix": "Use the native method: `Array.prototype.flat`, `structuredClone`, `Object.groupBy`."
+      }
+    ],
+    "plugins": []
+  }
+}
