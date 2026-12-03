@@ -1,0 +1,104 @@
+"""Write the data the web app reads from the Python engine, so the two never drift.
+
+Run: python scripts/sync_web.py    (tests fail when the output is out of date)
+
+- app/_data/rules.json: every rule with its explanation, examples, test cases and research sources.
+- public/demo/review.json: the synthetic demo, analyzed, in the viewer's format.
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from redline import __version__  # noqa: E402
+from redline.build import change_detail, collect, load_config, make_manifest  # noqa: E402
+from redline.prompts import TEMPLATES  # noqa: E402
+from redline.engine import analyze_text  # noqa: E402
+from redline.rules import CATEGORIES, builtin_rules  # noqa: E402
+
+EXT = {"ts": "ts", "py": "py", "c": "go", "sh": "sh", "text": "md", "sql": "sql"}
+
+
+def sample_message(rule, rules) -> str:
+    """The comment the rule really writes on its first flagged example."""
+    for c in rule.hits:
+        path, text = c if isinstance(c, tuple) else (None, c)
+        if path is None:
+            ext = EXT.get(rule.example_lang, "ts")
+            path = ("tests/test_example.py" if ext == "py" else f"src/example.test.{ext}") if rule.scope == "test" else f"src/example.{ext}"
+        for f in analyze_text(path, text, rules):
+            if f.rule == rule.id:
+                return f.message
+    return rule.message or rule.title
+
+ROW = re.compile(r"^\| `([a-z0-9-]+)` \| (.*?) \| (.*?) \| (.*?) \| (.*?) \|\s*$")
+LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
+
+
+def research_rows() -> dict:
+    rows = {}
+    for line in (ROOT / "docs" / "research.md").read_text().split("\n"):
+        m = ROW.match(line)
+        if not m:
+            continue
+        slug, name, why, _rules, sources = m.groups()
+        links = [{"label": a, "url": b} for a, b in LINK.findall(sources)]
+        notes = [s.strip(" ,`") for s in LINK.sub("", sources).split(",") if s.strip(" ,`")]
+        rows[slug] = {"name": name, "why": why, "links": links, "notes": notes}
+    return rows
+
+
+def case(rule, c):
+    path, text = c if isinstance(c, tuple) else (None, c)
+    return {"path": path, "text": text}
+
+
+def rules_json() -> dict:
+    research = research_rows()
+    rules = []
+    every = builtin_rules()
+    for r in every:
+        d = r.to_json()
+        d["message"] = sample_message(r, every)
+        d["hits"] = [case(r, c) for c in r.hits]
+        d["clean"] = [case(r, c) for c in r.clean]
+        d["detects"] = "pattern" if r.patterns else "change" if r.change_check else "structure"
+        d["source"] = research.get(r.research)
+        rules.append(d)
+    return {"version": __version__, "categories": CATEGORIES, "templates": TEMPLATES, "rules": rules}
+
+
+def demo_json() -> dict:
+    cfg = load_config(ROOT / "examples" / "demo" / "demo.config.json")
+    from redline.rules import load_rules
+
+    rules = load_rules(cfg)
+    groups, details = [], []
+    for g in collect(cfg, log=lambda *_: None):
+        rows = []
+        for change in g["items"]:
+            detail, summary = change_detail(change, rules, {})
+            details.append(detail)
+            rows.append(summary)
+        groups.append({"name": g["name"], "items": rows})
+    manifest = make_manifest("redline", None, rules, groups, home="/")
+    manifest["built"] = "demo"
+    return {"manifest": manifest, "details": details}
+
+
+def outputs() -> dict[Path, str]:
+    return {
+        ROOT / "app" / "_data" / "rules.json": json.dumps(rules_json(), ensure_ascii=False, separators=(",", ":")) + "\n",
+        ROOT / "public" / "demo" / "review.json": json.dumps(demo_json(), ensure_ascii=False, separators=(",", ":")) + "\n",
+    }
+
+
+if __name__ == "__main__":
+    for path, text in outputs().items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        print("wrote", path.relative_to(ROOT), len(text) // 1024, "KB")

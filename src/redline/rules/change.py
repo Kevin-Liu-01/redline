@@ -36,7 +36,7 @@ def duplicate_blocks(files: list[FileContext]) -> dict[str, list[Finding]]:
         for i in range(len(lines) - window + 1):
             chunk = lines[i : i + window]
             key = tuple(n for _, n in chunk)
-            if sum(len(n) for n in key) < 120:  # skip short boilerplate runs
+            if sum(len(n) for n in key) < 200:  # short runs are protocol boilerplate (__enter__/__exit__), not copies
                 continue
             ws.append((key, chunk[0][0], chunk[-1][0]))
         windows[ctx.path] = ws
@@ -87,6 +87,7 @@ RULES: list[Rule] = [
     Rule(
         id="duplicate-block", title="Duplicated block", severity="medium", category="design", research="duplicate-block", languages=("ts", "py", "c"), scope="prod",
         change_check=duplicate_blocks,
+        message="These lines repeat lines 12-19 in `src/orders/validate.ts`. Two copies drift apart; keep one.",
         why="Copy-pasted code drifts: a fix lands in one copy and not the other. Models duplicate rather than find the existing helper.",
         fix="Keep one copy and call it from both places, or delete the old one if this replaces it.",
         bad="// a.ts and b.ts both carry the same 12-line validation", good="// both call validateOrder() from orders/validate.ts",
@@ -95,6 +96,7 @@ RULES: list[Rule] = [
     Rule(
         id="assertions-removed", title="Assertions removed", severity="medium", category="tests", research="test-weakened", scope="test",
         change_check=assertions_removed,
+        message="This change removes 3 assertions from the test and adds 0. Check the test still proves what it used to.",
         why="Deleting assertions is the quickest way to make a red test green. Sometimes right, often the bug fix that wasn't.",
         fix="Keep the assertion and fix the code, or explain in the PR why the behavior changed.",
         bad="- expect(total).toBe(42);\n+ // flaky, removed", good="expect(total).toBe(42);",

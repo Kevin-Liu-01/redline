@@ -12,6 +12,15 @@ const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><u
 const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 const narrow = () => matchMedia("(max-width: 980px)").matches;
 
+/* Hosts that embed the viewer (the web app) load this script on an empty page; it builds its own shell. */
+if (!document.getElementById("app")) {
+  document.body.insertAdjacentHTML("afterbegin", `<div class="app" id="app"><aside class="side" id="side" aria-label="Changes"></aside>
+    <main class="main" id="main"><header class="bar" id="bar"></header><div class="scroller" id="scroller" tabindex="-1"><div class="doc" id="doc"></div></div>
+    <canvas class="rail" id="rail" aria-label="Map of changes and flags" role="img"></canvas></main><aside class="panel" id="panel" aria-label="Findings"></aside></div>
+    <div class="scrim" id="scrim"></div><dialog class="modal" id="modal"></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div>`);
+}
+if (window.REDLINE_ICONS) document.body.insertAdjacentHTML("afterbegin", window.REDLINE_ICONS);
+
 /* Storage: per-viewer conveniences only. */
 const store = {
   get(k, d) { try { const v = localStorage.getItem("rl:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -24,6 +33,7 @@ const waiting = {};
 window.redline = {
   load(d) { DATA[d.id] = prepare(d); (waiting[d.id] || []).forEach((f) => f(DATA[d.id])); delete waiting[d.id]; },
 };
+(window.REDLINE_PRELOAD || []).forEach((d) => window.redline.load(d));
 function loadChange(id) {
   return new Promise((resolve) => {
     if (DATA[id]) return resolve(DATA[id]);
@@ -152,7 +162,7 @@ function renderSide() {
     }
     h += `</div>`;
   }
-  h += `<div class="side-foot"><button class="ibtn" data-act="keys" title="Keyboard (?)" aria-label="Keyboard shortcuts">${icon("keyboard")}</button><span>redline ${esc(M.version)} · ${esc(M.built)}</span></div>`;
+  h += `<div class="side-foot"><button class="ibtn" data-act="keys" title="Keyboard (?)" aria-label="Keyboard shortcuts">${icon("keyboard")}</button><span>redline ${esc(M.version)} · ${esc(M.built)}</span>${M.home ? `<a class="home" href="${esc(M.home)}">New review</a>` : ""}</div>`;
   side.innerHTML = h;
 }
 function ruleTotals() { const t = {}; for (const it of ITEMS) for (const [k, v] of Object.entries(it.counts)) t[k] = (t[k] || 0) + v; return t; }

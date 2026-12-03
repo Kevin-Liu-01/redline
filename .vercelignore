@@ -1,0 +1,5 @@
+.venv
+out
+redline.local
+.pytest_cache
+**/__pycache__

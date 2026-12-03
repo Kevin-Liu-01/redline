@@ -16,3 +16,10 @@ __pycache__/
 *.pyc
 
 .DS_Store
+
+# Web app
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.vercel

@@ -162,3 +162,11 @@ def test_blocks_that_differ_only_in_strings_are_not_duplicates():
     a = FileContext("src/a.py", f"def a():\n{body('alpha')}\n", added=set(range(1, 10)))
     b = FileContext("src/b.py", f"def b():\n{body('beta')}\n", added=set(range(1, 10)))
     assert not any(f.rule == "duplicate-block" for fs in analyze([a, b], RULES).values() for f in fs)
+
+
+def test_long_file_needs_the_change_to_grow_it():
+    text = "x = 1\n" * 700
+    small = FileContext("src/a.py", text, added={5}, deleted=["y = 2"])  # one line edited in a long file
+    grown = FileContext("src/b.py", text, added=set(range(1, 120)))  # 119 new lines pushed it past 600
+    found = analyze([small, grown], RULES)
+    assert "long-file" not in ids(found.get("src/a.py", [])) and "long-file" in ids(found["src/b.py"])

@@ -1,0 +1,24 @@
+{
+  "name": "redline-web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "api": "python3 scripts/dev_api.py",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "sync": "python3 scripts/sync_web.py"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  },
+  "packageManager": "pnpm@10.20.0"
+}

@@ -76,6 +76,19 @@ def collect(cfg: dict, log=print) -> list[dict]:
     return groups
 
 
+def sparse_text(f) -> str:
+    """The new side of a diff with unknown lines left blank, so line numbers match the real file."""
+    lines: dict[int, str] = {}
+    for h in f.hunks:
+        n = h.new_start
+        for tag, text in h.lines:
+            if tag != "-":
+                lines[n] = text
+                n += 1
+    last = max(lines, default=0)
+    return "\n".join(lines.get(i, "") for i in range(1, last + 1))
+
+
 def _hunks_json(f) -> list:
     return [[h.old_start, h.new_start, h.section, ["".join((t, s)) for t, s in h.lines]] for h in f.hunks]
 
@@ -89,10 +102,12 @@ def change_detail(change: Change, rules: list[Rule], options: dict) -> tuple[dic
             continue
         new = change.read_new(f)
         texts[f.path] = new
-        if new is None or is_generated_path(f.path):
+        # Without the whole file (a pasted diff), rules read the hunks laid out at their real line numbers.
+        scan = new if new is not None else sparse_text(f)
+        if is_generated_path(f.path):
             continue
         old = change.read_old(f) if f.status != "added" else None
-        contexts.append(FileContext(path=f.path, text=new, added=f.added_lines, deleted=f.deleted_text, old_text=old, options=options))
+        contexts.append(FileContext(path=f.path, text=scan, added=f.added_lines, deleted=f.deleted_text, old_text=old, options=options))
     findings = analyze(contexts, rules)
 
     files, counts, sev = [], {}, {"high": 0, "medium": 0, "low": 0}
@@ -133,6 +148,14 @@ def _font_faces() -> str:
     return "\n".join(out)
 
 
+def make_manifest(title: str, repo: str | None, rules: list[Rule], groups: list[dict], **extra) -> dict:
+    """What the viewer needs besides per-change data: rules, templates and the change groups."""
+    return {
+        "title": title, "version": __version__, "built": time.strftime("%Y-%m-%d %H:%M:%S"), "repo": repo,
+        "rules": [r.to_json() for r in rules], "categories": CATEGORIES, "templates": TEMPLATES, "groups": groups, **extra,
+    }
+
+
 def _script_json(data) -> str:
     """JSON safe to embed in a <script> tag."""
     return json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
@@ -157,11 +180,7 @@ def build(cfg: dict, out: Path | None = None, log=print) -> Path:
             rows.append(summary)
         manifest_groups.append({"name": g["name"], "items": rows})
 
-    manifest = {
-        "title": cfg.get("title", "redline"), "version": __version__, "built": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "repo": cfg.get("github"), "rules": [r.to_json() for r in rules], "categories": CATEGORIES,
-        "templates": TEMPLATES, "groups": manifest_groups,
-    }
+    manifest = make_manifest(cfg.get("title", "redline"), cfg.get("github"), rules, manifest_groups)
     js = (SITE / "app.js").read_bytes()
     css = (SITE / "app.css").read_text().replace("/*FONTS*/", _font_faces())
     (out / "app.js").write_bytes(js)

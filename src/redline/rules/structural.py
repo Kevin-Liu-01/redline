@@ -122,11 +122,12 @@ def _many_params(ctx: FileContext):
 def _long_file(ctx: FileContext):
     limit = ctx.option("long-file", "max_lines", 600)
     n = len(ctx.lines)
-    old_n = len(ctx.old_text.split("\n")) if ctx.old_text is not None else 0
+    # The old length follows from the diff alone: new lines, minus added, plus deleted.
+    old_n = len(ctx.old_text.split("\n")) if ctx.old_text is not None else n - len(ctx.added) + len(ctx.deleted)
     if n > limit and ctx.added and ctx.lang in ("ts", "py", "c") and (old_n <= limit or n - old_n >= 50):
         line = min(ctx.added)
         f = Finding("long-file", line, word_span(ctx.lines[line - 1], ctx.lines[line - 1].strip()[:40]) if ctx.lines[line - 1].strip() else [(0, 0)],
-                    f"This file is {n} lines{f', {n - old_n} more than before' if old_n else ''}. Past {limit}, files usually hold several modules.")
+                    f"This file is {n} lines, {n - old_n} more than before. Past {limit}, files usually hold several modules.")
         yield f
 
 
