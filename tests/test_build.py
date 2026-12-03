@@ -111,3 +111,24 @@ def test_site_script_parses():
 
         pytest.skip("node is not installed")
     subprocess.run([node, "--check", str(ROOT / "src" / "redline" / "site" / "app.js")], check=True)
+
+
+def test_site_boots_in_a_browser(tmp_path):
+    """Load the demo in headless Chromium (via agent-browser when present) and check it renders rows and no errors."""
+    import shutil
+
+    import pytest
+
+    if not shutil.which("agent-browser"):
+        pytest.skip("agent-browser is not installed")
+    out = build(load_config(ROOT / "examples" / "demo" / "demo.config.json"), tmp_path / "site", log=lambda *_: None)
+    session = ["agent-browser", "--session", "redline-test"]
+    try:
+        subprocess.run([*session, "open", (out / "index.html").as_uri() + "#search-api"], check=True, capture_output=True, timeout=60)
+        subprocess.run([*session, "wait", "800"], check=True, capture_output=True, timeout=30)
+        res = subprocess.run([*session, "eval", "JSON.stringify([document.querySelectorAll('.r').length, document.querySelectorAll('.note').length])"],
+                             check=True, capture_output=True, text=True, timeout=30)
+        rows, notes = json.loads(json.loads(res.stdout.strip().splitlines()[-1]))
+        assert rows > 10 and notes > 3
+    finally:
+        subprocess.run([*session, "close"], capture_output=True, timeout=30)

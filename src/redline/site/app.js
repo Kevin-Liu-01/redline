@@ -415,9 +415,12 @@ function renderPanel() {
 }
 
 /* The redline rail: every change and flag of the open view, scaled to the scroll height. */
-let railQueued = false;
 function syncView() { document.documentElement.style.setProperty("--view", `${$("#scroller").clientWidth}px`); }
-function drawRail() {
+
+/* Marks are measured once per render into an offscreen layer; scrolling only blits it and moves the viewport box. */
+let railQueued = false, railMeasure = false, railLayer = null;
+function drawRail(measure = true) {
+  railMeasure = railMeasure || measure;
   if (railQueued) return;
   railQueued = true;
   requestAnimationFrame(() => {
@@ -425,33 +428,40 @@ function drawRail() {
     const cv = $("#rail"), sc = $("#scroller"), doc = $("#doc");
     const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, hgt = cv.clientHeight;
     if (!w || !hgt) return;
-    cv.width = w * dpr; cv.height = hgt * dpr;
-    const g = cv.getContext("2d");
-    g.scale(dpr, dpr);
     const css = getComputedStyle(document.documentElement);
     const col = (v) => css.getPropertyValue(v).trim();
     const total = Math.max(doc.scrollHeight, 1), k = hgt / total;
-    const y = (el) => el.offsetTop * k;
-    g.fillStyle = col("--line");
-    g.fillRect(w - 1, 0, 1, hgt);
-    g.fillStyle = col("--ink-3");
-    for (const el of doc.querySelectorAll(".file")) g.fillRect(4, Math.floor(y(el)), w - 8, 1);
-    g.fillStyle = col("--add-rail");
-    for (const el of doc.querySelectorAll(".r.add, .c.add")) g.fillRect(5, y(el.closest(".r") || el), 3, Math.max(1, el.offsetHeight * k));
-    g.fillStyle = col("--ink-3");
-    for (const el of doc.querySelectorAll(".was, .r.del")) g.fillRect(5, y(el), 3, Math.max(1, el.offsetHeight * k));
-    const red = col("--red");
-    for (const el of doc.querySelectorAll(".r.flag, .c.flag, .hit")) {
-      const row = el.closest(".r") || el;
-      const sev = Number(row.dataset.sev || 2);
-      g.fillStyle = red;
-      g.globalAlpha = sev === 1 ? 0.5 : 1;
-      g.fillRect(sev === 3 ? 9 : 11, y(row), sev === 3 ? w - 11 : w - 13, Math.max(2, row.offsetHeight * k));
+    if (railMeasure || !railLayer || railLayer.width !== w * dpr || railLayer.height !== hgt * dpr) {
+      railMeasure = false;
+      railLayer = railLayer || document.createElement("canvas");
+      railLayer.width = w * dpr; railLayer.height = hgt * dpr;
+      const g = railLayer.getContext("2d");
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, hgt);
+      g.fillStyle = col("--line");
+      g.fillRect(w - 1, 0, 1, hgt);
+      const y = (el) => el.offsetTop * k;
+      g.fillStyle = col("--ink-3");
+      for (const el of doc.querySelectorAll(".file")) g.fillRect(4, Math.floor(y(el)), w - 8, 1);
+      g.fillStyle = col("--add-rail");
+      for (const el of doc.querySelectorAll(".r.add, .c.add")) { const row = el.closest(".r") || el; g.fillRect(5, y(row), 3, Math.max(1, row.offsetHeight * k)); }
+      g.fillStyle = col("--ink-3");
+      for (const el of doc.querySelectorAll(".was, .r.del")) g.fillRect(5, y(el), 3, Math.max(1, el.offsetHeight * k));
+      g.fillStyle = col("--red");
+      for (const el of doc.querySelectorAll(".r.flag, .c.flag, .hit")) {
+        const row = el.closest(".r") || el;
+        const sev = Number(row.dataset.sev || 2);
+        g.globalAlpha = sev === 1 ? 0.5 : 1;
+        g.fillRect(sev === 3 ? 9 : 11, y(row), sev === 3 ? w - 11 : w - 13, Math.max(2, row.offsetHeight * k));
+      }
       g.globalAlpha = 1;
     }
-    const top = sc.scrollTop * k, view = Math.max(sc.clientHeight * k, 6);
+    cv.width = w * dpr; cv.height = hgt * dpr;
+    const g = cv.getContext("2d");
+    g.drawImage(railLayer, 0, 0);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = col("--select");
-    g.fillRect(0, top, w - 1, view);
+    g.fillRect(0, sc.scrollTop * k, w - 1, Math.max(sc.clientHeight * k, 6));
   });
 }
 function railScroll(ev) {
@@ -505,7 +515,9 @@ function openChange(id, push = true) {
   S.id = id; S.tab = "changes"; S.cur = null; S.open.clear(); S.expanded.clear(); S.wasOpen.clear(); S.folded.clear();
   if (push) history.replaceState(null, "", `#${encodeURIComponent(id)}`);
   store.set("last", id);
-  $("#scroller").scrollTop = 0;
+  const sc = $("#scroller");
+  sc.scrollTop = 0;
+  if (!narrow() && !document.activeElement?.matches("input, textarea, select")) sc.focus({ preventScroll: true });
   render();
   loadChange(id).then(() => { if (S.id === id) { renderSide(); renderBar(); renderPanel(); } });
   if (narrow()) closeDrawers();
@@ -700,7 +712,7 @@ function rerenderNote(fid) {
   if (el && f) { el.outerHTML = noteHTML(f); drawRail(); } else renderDoc();
 }
 $("#scrim").addEventListener("click", closeDrawers);
-$("#scroller").addEventListener("scroll", drawRail, { passive: true });
+$("#scroller").addEventListener("scroll", () => drawRail(false), { passive: true });
 addEventListener("resize", () => { syncView(); drawRail(); });
 new ResizeObserver(() => { syncView(); drawRail(); }).observe($("#scroller"));
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { renderSide(); drawRail(); });
@@ -710,6 +722,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { re
   rail.addEventListener("pointerdown", (e) => { drag = true; rail.setPointerCapture(e.pointerId); railScroll(e); });
   rail.addEventListener("pointermove", (e) => { if (drag) railScroll(e); });
   rail.addEventListener("pointerup", () => { drag = false; });
+  rail.addEventListener("wheel", (e) => { e.preventDefault(); $("#scroller").scrollBy(e.deltaX, e.deltaY); }, { passive: false });
 }
 document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches("input, textarea, select")) return;
