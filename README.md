@@ -6,7 +6,7 @@ redline reviews a diff the way a careful reviewer would. It shows each changed f
 
 It ships 137 rules drawn from what people complain about in AI-written code and from the classic code smells: swallowed errors, `as any`, comments that narrate the edit, placeholder code, tests that mock the thing they test, sequential awaits, N+1 loops, whole-row reads, string-built SQL, and more. Every rule cites the row of [docs/research.md](docs/research.md) it comes from, and [docs/rules.md](docs/rules.md) lists them all.
 
-**Try it at https://redline-six-weld.vercel.app**: paste or drag a GitHub pull request link, drop a `.diff` or `.patch` file, or paste a diff. Every rule has its own page at [/rules](https://redline-six-weld.vercel.app/rules), and the [docs](https://redline-six-weld.vercel.app/docs) cover the web app, CLI, API and agent surfaces.
+**Try it at https://redline.kevinliu.studio**: paste or drag a GitHub pull request link, drop a `.diff` or `.patch` file, or paste a diff. Every rule has its own page at [/rules](https://redline.kevinliu.studio/rules), and the [docs](https://redline.kevinliu.studio/docs) cover the web app, CLI, API and agent surfaces.
 
 The CLI writes the same review as a static site. Open it from disk or serve the folder. It needs no server, no account and no network.
 
@@ -97,7 +97,7 @@ A built-in rule is a `Rule` in `src/redline/rules/`. It carries its own title, m
 
 ## API and agents
 
-`POST https://redline-six-weld.vercel.app/api/analyze` with `{"changes": [{"diff": "..."}]}` returns findings as JSON and stores nothing. [/llms.txt](https://redline-six-weld.vercel.app/llms.txt) and [/rules.json](https://redline-six-weld.vercel.app/rules.json) describe every rule for agents. See the [API docs](https://redline-six-weld.vercel.app/docs#api).
+`POST https://redline.kevinliu.studio/api/analyze` with `{"changes": [{"diff": "..."}]}` returns findings as JSON and stores nothing. [/llms.txt](https://redline.kevinliu.studio/llms.txt) and [/rules.json](https://redline.kevinliu.studio/rules.json) describe every rule for agents. See the [API docs](https://redline.kevinliu.studio/docs#api).
 
 ## Development
 
