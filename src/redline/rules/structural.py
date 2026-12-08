@@ -651,7 +651,8 @@ def _mutable_default(ctx: FileContext):
 
 
 def _magic_number(ctx: FileContext):
-    if ctx.lang not in ("ts", "py", "c") or ctx.is_test:
+    # A stylesheet value already sits on a named property (`font-weight: 560`), so it isn't unnamed.
+    if ctx.lang not in ("ts", "py", "c") or ctx.is_test or ctx.path.endswith((".css", ".scss")):
         return
     common = {"100", "1000", "1024", "200", "201", "204", "301", "302", "304", "400", "401", "403", "404", "409", "422", "429", "500", "502", "503", "504", "255", "360", "365", "000"}
     const_line = re.compile(r"^\s*(?:export\s+)?(?:(?:const|final|static|let|var|readonly|private|public)\s+)*[A-Z][A-Z0-9_]*\s*(?::\s*[\w<>\[\], |]+)?\s*=")
@@ -920,7 +921,7 @@ RULES: list[Rule] = [
         why="`86400000` or `3500` means nothing at the call site. When it changes, someone has to find every copy.",
         fix="Name it with its unit: `const DAY_MS = 86_400_000`.",
         bad="setTimeout(retry, 3500);", good="const RETRY_DELAY_MS = 3_500;\nsetTimeout(retry, RETRY_DELAY_MS);",
-        hits=("setTimeout(retry, 3500);",), clean=("const RETRY_MS = 3500;\nsetTimeout(retry, RETRY_MS);", "res.status(404);", "const o = {\n  compactionThreshold: 200_000,\n};"),
+        hits=("setTimeout(retry, 3500);",), clean=("const RETRY_MS = 3500;\nsetTimeout(retry, RETRY_MS);", "res.status(404);", "const o = {\n  compactionThreshold: 200_000,\n};", ("src/a.css", ".t { font-weight: 560; z-index: 1200; }\n")),
     ),
     Rule(
         id="effect-no-deps", title="useEffect without dependencies", severity="medium", category="react", research="react-effects", languages=("ts",),
