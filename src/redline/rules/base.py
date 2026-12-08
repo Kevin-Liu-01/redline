@@ -21,6 +21,7 @@ CATEGORIES = {
     "design": "Design",
     "async": "Async",
     "react": "React",
+    "ui": "UI smells",
     "hygiene": "Hygiene",
     "custom": "Your rules",
 }

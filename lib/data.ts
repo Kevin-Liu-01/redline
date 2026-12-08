@@ -6,6 +6,7 @@ export type Rule = {
   id: string; title: string; severity: "high" | "medium" | "low"; category: string; languages: string[]; scope: "any" | "prod" | "test";
   why: string; fix: string; bad: string; good: string; lang: string; research: string; message: string;
   hits: Case[]; clean: Case[]; detects: "pattern" | "structure" | "change"; source: Source;
+  figure: { bad: number[]; good: number[] };
 };
 export type Template = { id: string; title: string; body: string };
 

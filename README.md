@@ -4,7 +4,7 @@ redline reviews a diff the way a careful reviewer would. It shows each changed f
 
 ![redline on the synthetic demo](docs/screenshot.png)
 
-It ships 137 rules drawn from what people complain about in AI-written code and from the classic code smells: swallowed errors, `as any`, comments that narrate the edit, placeholder code, tests that mock the thing they test, sequential awaits, N+1 loops, whole-row reads, string-built SQL, and more. Every rule cites the row of [docs/research.md](docs/research.md) it comes from, and [docs/rules.md](docs/rules.md) lists them all.
+It ships 148 rules drawn from what people complain about in AI-written code and from the classic code smells: swallowed errors, `as any`, comments that narrate the edit, placeholder code, tests that mock the thing they test, sequential awaits, N+1 loops, whole-row reads, string-built SQL, and the marks of generated UI, from template purple to fake status badges. Every rule cites the row of [docs/research.md](docs/research.md) it comes from, and [docs/rules.md](docs/rules.md) lists them all.
 
 **Try it at https://redline.kevinliu.studio**: paste or drag a GitHub pull request link, drop a `.diff` or `.patch` file, or paste a diff. Every rule has its own page at [/rules](https://redline.kevinliu.studio/rules), and the [docs](https://redline.kevinliu.studio/docs) cover the web app, CLI, API and agent surfaces.
 

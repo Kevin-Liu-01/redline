@@ -1,6 +1,6 @@
 # Rules
 
-redline ships 137 rules. Each one explains itself inline; this page lists them all.
+redline ships 148 rules. Each one explains itself inline; this page lists them all.
 
 ## AI tells
 
@@ -175,6 +175,22 @@ redline ships 137 rules. Each one explains itself inline; this page lists them a
 | `index-as-key` | Index as React key | medium | ts | When items move or are removed, index keys make React reuse the wrong component state; random keys remount every render. |
 | `derived-state-effect` | Effect that copies into state | low | ts | Setting state from an effect to mirror props or other state costs an extra render and drifts out of sync. |
 | `unstable-context-value` | New object as context value | low | ts | Inline `value={{...}}` creates a fresh object each render; React sees a change and re-renders the whole subtree. |
+
+## UI smells
+
+| id | rule | severity | languages | why |
+|---|---|---|---|---|
+| `ui-hype-copy` | Sales verbs in the interface | medium | ts, c, text | 'Supercharge your workflow' tells a person nothing about what the button does. Models write it when they don't know what a screen is for. |
+| `ui-pulse-badge` | Pulsing status that never changes | medium | ts, c, text | A pulsing dot or badge on a steady state (LIVE, ACTIVE, ONLINE) is fake telemetry. People stop trusting status marks that always move. |
+| `ui-aurora-blob` | Glow blob | low | ts, c, text | Big blurred blobs behind content are decoration with no meaning. They also cost paint time on every frame they are visible. |
+| `ui-diagonal-gradient` | Decorative gradient | low | ts, c, text | 135-degree gradients and gradient text are template defaults. They add visual noise and lower contrast without showing any state. |
+| `ui-eyebrow` | Mono eyebrow label | low | ts, c, text | Mono eyebrows and numbered labels (`01 // OVERVIEW`) make containers look technical without telling the reader anything. |
+| `ui-glass` | Glassmorphism | low | ts, c, text | Glass panels lower text contrast, depend on whatever happens to be behind them, and cost GPU time. They are a style, not a signal. |
+| `ui-not-just` | It's not just X, it's Y | low | ts, text | This contrast pattern is one of the most recognizable tells of generated marketing copy, and it says nothing a reader can check. |
+| `ui-stack-leak` | Build details in user copy | low | ts, c, text | The prompt or the stack leaks into the page: readers care about their task, not the framework or where the code was typed. |
+| `ui-steady-badge` | Badge for a normal state | low | ts, c, text | Badges should mark exceptions. A permanent ACTIVE or VERIFIED pill teaches people to ignore badges, including the one that matters. |
+| `ui-tasteful-default` | The tasteful-AI look | low | ts, c, text | Avoiding template purple has its own average: oatmeal backgrounds, Fraunces or Playfair, terracotta. It reads as generated just as fast. |
+| `ui-template-purple` | Template purple | low | ts, c, text | Indigo and violet are the most over-represented accents in UI templates, so they read as 'generated' before anyone reads a word. |
 
 ## Hygiene
 

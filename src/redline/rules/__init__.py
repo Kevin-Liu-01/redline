@@ -7,14 +7,14 @@ import importlib.util
 import re
 from pathlib import Path
 
-from . import change, lexical, more, structural
+from . import change, lexical, more, structural, ui
 from .base import CATEGORIES, SEVERITIES, FileContext, Finding, Pattern, Rule
 
 __all__ = ["CATEGORIES", "SEVERITIES", "FileContext", "Finding", "Pattern", "Rule", "builtin_rules", "load_rules"]
 
 
 def builtin_rules() -> list[Rule]:
-    rules = [*lexical.RULES, *more.RULES, *structural.RULES, *change.RULES]
+    rules = [*lexical.RULES, *more.RULES, *ui.RULES, *structural.RULES, *change.RULES]
     ids = [r.id for r in rules]
     dupes = {i for i in ids if ids.count(i) > 1}
     assert not dupes, f"duplicate rule ids: {dupes}"

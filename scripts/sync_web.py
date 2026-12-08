@@ -23,6 +23,22 @@ from redline.rules import CATEGORIES, builtin_rules  # noqa: E402
 EXT = {"ts": "ts", "py": "py", "c": "go", "sh": "sh", "text": "md", "sql": "sql"}
 
 
+def example_path(rule) -> str:
+    ext = EXT.get(rule.example_lang, "ts")
+    if rule.scope == "test":
+        return "tests/test_example.py" if ext == "py" else f"src/example.test.{ext}"
+    return f"src/example.{ext}"
+
+
+def flagged_lines(rule, rules, text: str) -> list[int]:
+    """Lines of an example that the rule itself flags; the rule page strikes them through in its figure."""
+    lines = sorted({f.line for f in analyze_text(example_path(rule), text, rules) if f.rule == rule.id})
+    if lines:
+        return lines
+    first = next((i + 1 for i, l in enumerate(text.split("\n")) if l.strip()), 1)
+    return [first]
+
+
 def sample_message(rule, rules) -> str:
     """The comment the rule really writes on its first flagged example."""
     for c in rule.hits:
@@ -64,6 +80,7 @@ def rules_json() -> dict:
     for r in every:
         d = r.to_json()
         d["message"] = sample_message(r, every)
+        d["figure"] = {"bad": flagged_lines(r, every, r.bad), "good": [n for n in flagged_lines(r, every, r.good) if any(f.rule == r.id for f in analyze_text(example_path(r), r.good, every))]}
         d["hits"] = [case(r, c) for c in r.hits]
         d["clean"] = [case(r, c) for c in r.clean]
         d["detects"] = "pattern" if r.patterns else "change" if r.change_check else "structure"

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 
 type Row = { id: string; title: string; severity: "high" | "medium" | "low"; category: string; why: string; languages: string[] };
 
-export function RuleList({ rows, categories }: { rows: Row[]; categories: Record<string, string> }) {
+export function RuleList({ rows, categories, glyphs }: { rows: Row[]; categories: Record<string, string>; glyphs: Record<string, React.ReactNode> }) {
   const [q, setQ] = useState("");
   const [sev, setSev] = useState<Row["severity"] | null>(null);
   const shown = useMemo(() => {
@@ -29,7 +29,7 @@ export function RuleList({ rows, categories }: { rows: Row[]; categories: Record
         if (!list.length) return null;
         return (
           <section className="cat" key={cat} id={cat}>
-            <h2><span>{label}</span><span className="num">{list.length}</span></h2>
+            <h2>{glyphs[cat]}<span>{label}</span><span className="num">{list.length}</span></h2>
             {list.map((r) => (
               <Link key={r.id} href={`/rules/${r.id}`} className="rule-row" prefetch={false}>
                 <span className={`sev ${r.severity}`} aria-label={r.severity} />

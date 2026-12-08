@@ -201,6 +201,19 @@ Each row in this file is one anti-pattern: a complaint people make about AI-writ
 | `hardcoded-aria` | Hard-coded ARIA state (`aria-expanded="false"`) | Assistive tech announces a state that never changes. | not yet | [14 patterns AI code generators get wrong](https://dev.to/radpdx/14-patterns-ai-code-generators-get-wrong-and-how-to-catch-them-45l9) |
 | `visible-but-inert` | `inert` or `aria-hidden` on a visible control | Keyboard and screen reader users cannot reach it. | not yet | `skill: code-review` |
 
+## UI smells
+
+Rows from a public catalogue of the marks generated interfaces leave: unmotivated decoration, template palettes, fake status and copy that sells instead of says.
+
+| slug | anti-pattern | why it hurts | rules | sources |
+|---|---|---|---|---|
+| `ui-template-purple` | Template palettes and decoration: default indigo-violet accents, 135-degree gradients, gradient text, glow blobs, glassmorphism | They are the statistical average of template kits, so they mark a page as generated and add noise without showing state. | `ui-template-purple` `ui-diagonal-gradient` `ui-aurora-blob` `ui-glass` | [LLM UI Smells (birep)](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb) |
+| `ui-pulse-badge` | Pulsing dots and badges on states that never change (LIVE, ACTIVE, VERIFIED) | Fake telemetry teaches people to ignore status marks, including the one that matters. | `ui-pulse-badge` `ui-steady-badge` | [LLM UI Smells (birep)](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb) |
+| `ui-eyebrow` | Monospace uppercase eyebrow labels and numbering above headings (`01 // OVERVIEW`) | Decorative structure that makes containers look technical and tells the reader nothing the heading doesn't. | `ui-eyebrow` | [LLM UI Smells (birep)](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb) |
+| `ui-hype-copy` | Sales verbs and contrast formulas in interface copy (Supercharge, Unleash, 'not just X, it's Y') | Copy that sells instead of naming the task leaves people guessing what a screen does. | `ui-hype-copy` `ui-not-just` | [LLM UI Smells (birep)](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb) |
+| `ui-stack-leak` | Build details and prompt context leaking into user copy ('Built with Next.js', '100% client-side') | Readers care about their task, not the framework or the agent's instructions. | `ui-stack-leak` | [LLM UI Smells (birep)](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb) |
+| `ui-tasteful-default` | The over-corrected 'tasteful AI' look: cream paper, Fraunces or Playfair, clay accents | Avoiding template purple has its own average, and it reads as generated just as fast. | `ui-tasteful-default` | [LLM UI Smells (birep)](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb) |
+
 ## Hygiene
 
 | slug | anti-pattern | why it hurts | rules | sources |

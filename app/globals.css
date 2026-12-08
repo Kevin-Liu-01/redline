@@ -107,36 +107,31 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 .token p { margin: 6px 0 0; color: var(--ink-3); }
 .section { padding-top: clamp(56px, 9vh, 96px); }
 .section > h2 { margin: 0 0 22px; font-size: clamp(24px, 3vw, 32px); font-weight: 650; letter-spacing: -.015em; }
-.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.step { padding: 20px 20px 22px; display: grid; gap: 8px; align-content: start; }
-.step .badge { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; border: 1.5px solid var(--cel-ink); box-shadow: 2px 2px 0 var(--shadow); margin-bottom: 6px; }
-.step .badge .icon { width: 20px; height: 20px; }
-.step .badge.ctx { background: var(--cel-ctx); } .step .badge.add { background: var(--cel-add); } .step .badge.flag { background: var(--cel-flag); }
-.step b { font-size: 17px; }
-.step span { color: var(--ink-2); font-size: 14.5px; }
+.pipeline-iso { display: block; width: 100%; height: auto; max-height: 260px; }
+.captions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 8px; }
+.captions p { margin: 0; color: var(--ink-2); font-size: 15px; }
+.captions b { color: var(--ink); font-weight: 620; }
 .shot { margin: 0; overflow: hidden; }
 .shot img { display: block; width: 100%; height: auto; }
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.facts div { padding: 20px; }
-.facts b { display: block; font-size: 40px; line-height: 1.05; font-weight: 680; letter-spacing: -.02em; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 22px 0 0; color: var(--ink-2); font-size: 15px; }
+.facts b { color: var(--ink); font-size: 22px; font-weight: 680; margin-right: 4px; }
 .facts b.red { color: var(--red); }
-.facts span { color: var(--ink-2); font-size: 14px; }
-.ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.ways a { padding: 20px 20px 22px; text-decoration: none; display: grid; gap: 6px; transition: transform var(--fast), box-shadow var(--fast); }
-.ways a:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--shadow); }
-.ways a:active { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--shadow); }
-.ways b { font-size: 16px; display: flex; gap: 8px; align-items: center; }
-.ways span { color: var(--ink-2); font-size: 14px; }
-.marquee { overflow: hidden; border-top: 1.5px solid var(--cel-ink); border-bottom: 1.5px solid var(--cel-ink); background: var(--surface); margin-top: clamp(56px, 9vh, 96px); }
-.marquee-track { display: flex; gap: 10px; width: max-content; padding: 14px 0; animation: marquee 80s linear infinite; }
-.marquee:hover .marquee-track { animation-play-state: paused; }
-.marquee a { display: inline-flex; gap: 8px; align-items: center; padding: 6px 12px; border-radius: 999px; background: var(--raise); border: 1.5px solid var(--cel-ink); text-decoration: none; font-size: 13.5px; font-weight: 540; white-space: nowrap; }
-.marquee a:hover { background: var(--cel-flag); }
-@keyframes marquee { to { transform: translateX(-50%); } }
+.ways { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+.ways li { border-top: 1.5px solid var(--cel-ink); }
+.ways a { display: grid; gap: 4px; padding: 16px 0 18px; text-decoration: none; }
+.ways a:hover b { color: var(--red); }
+.ways b { font-size: 16px; display: flex; gap: 8px; align-items: center; transition: color var(--fast); }
+.ways span { color: var(--ink-2); font-size: 14.5px; }
+.ways-iso { display: block; width: 100%; max-width: 640px; height: auto; margin: 18px 0 8px; }
+.iso-label { font-family: var(--font-sans), sans-serif; font-weight: 600; stroke: none; }
+.pair-iso { display: block; width: 100%; height: 150px; margin-bottom: 8px; }
+.cat-iso { width: 92px; height: 44px; flex: none; }
+.cat h2 { align-items: center; gap: 12px; }
+.cat h2 .num { margin-left: auto; }
 @media (max-width: 980px) {
   .hero-grid { grid-template-columns: 1fr; gap: 8px; padding-top: 28px; }
   .scene { order: -1; max-width: 520px; aspect-ratio: 1 / .7; margin: 0 auto; }
-  .steps, .facts, .ways { grid-template-columns: 1fr; }
+  .captions, .ways { grid-template-columns: 1fr; }
 }
 @media (min-width: 981px) and (max-width: 1180px) { .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 

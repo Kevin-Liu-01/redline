@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { WaysIn } from "@/components/figures";
 import { REPO, RULES, SITE, TEMPLATES } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Docs", description: "How to use redline: the web app, the CLI, the API, configs, your own rules, and agent surfaces." };
@@ -76,6 +77,7 @@ export default function Docs() {
             redline has one engine and four ways in: this web app, a CLI that writes a static review site, a JSON API, and files made for agents. All
             of them run the same {RULES.length} rules.
           </p>
+          <WaysIn rules={RULES.length} />
 
           <h2 id="start">Start a review</h2>
           <p>On the <Link href="/">home page</Link>, do any of these:</p>

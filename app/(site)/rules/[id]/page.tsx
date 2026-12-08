@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Iso } from "@/components/iso";
 import { CATEGORIES, REPO, RULES, RULE_BY_ID, languageNames, scopeName } from "@/lib/data";
+import { linesFrom, stack } from "@/lib/iso";
 
 export const dynamicParams = false;
+
+const FIG_SCALE = { perChar: 0.26, min: 1.4, max: 10 };
 
 export function generateStaticParams() {
   return RULES.map((r) => ({ id: r.id }));
@@ -54,8 +58,16 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
 
           <h2 id="examples">Examples</h2>
           <div className="pair">
-            <figure className="bad"><figcaption>Flagged</figcaption><pre>{r.bad}</pre></figure>
-            <figure className="good"><figcaption>Better</figcaption><pre>{r.good}</pre></figure>
+            <figure className="bad">
+              <Iso className="pair-iso" items={stack(linesFrom(r.bad, new Set(r.figure.bad)), undefined, FIG_SCALE, 1.3)} label={`The flagged example as a stack of ${r.bad.split("\n").length} lines, with the flagged lines struck through in red`} />
+              <figcaption>Flagged</figcaption>
+              <pre>{r.bad}</pre>
+            </figure>
+            <figure className="good">
+              <Iso className="pair-iso" items={stack(linesFrom(r.good, new Set(r.figure.good), "add"), undefined, FIG_SCALE, 1.3)} label={`The better version as a stack of ${r.good.split("\n").length} lines`} />
+              <figcaption>Better</figcaption>
+              <pre>{r.good}</pre>
+            </figure>
           </div>
 
           <h2 id="tests">What it catches</h2>
