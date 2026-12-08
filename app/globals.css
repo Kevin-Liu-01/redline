@@ -4,7 +4,7 @@
   --line: #e3e0d9; --hover: rgba(22, 21, 20, .045); --select: rgba(22, 21, 20, .075);
   --red: #d2321b; --red-ink: #b3260f; --red-soft: rgba(210, 50, 27, .085); --add: rgba(34, 139, 84, .095); --add-ink: #1f7a46;
   --thumb: rgba(22, 21, 20, .18); --thumb-hover: rgba(22, 21, 20, .34); --focus: #161514;
-  --measure: 72ch; --page: 1120px; --gutter: clamp(16px, 4vw, 40px); --fast: 120ms; --ease: cubic-bezier(.2, .8, .2, 1);
+  --measure: 72ch; --page: 1480px; --gutter: clamp(16px, 4vw, 40px); --fast: 120ms; --ease: cubic-bezier(.2, .8, .2, 1);
   --cel-ink: #161514; --cel-ctx: #f3f1ec; --cel-ctx-2: #dedad1; --cel-ctx-3: #c7c2b7; --cel-add: #d4eedd; --cel-add-2: #b1dcc1; --cel-add-3: #8ec6a3;
   --cel-flag: #fbd5cc; --cel-flag-2: #f0b2a3; --cel-flag-3: #de8e7c; --cel-red-2: #a8250f; --cel-red-3: #7b1a09; --grid-dot: rgba(22, 21, 20, .16); --shadow: #161514; --base: #141413;
   --paper: #e6e1d5; --sheet: #fbfaf6; --cap: #161514; --cap-ink: #fbfaf6; --chip: #ece8de; --balloon: #ffffff; --balloon-ink: #161514; --balloon-ink-2: #5d5953; --balloon-ink-3: #8d887f; --balloon-line: rgba(22, 21, 20, .14); --balloon-tone: #f1eee6; --balloon-edge: #161514;
@@ -321,11 +321,11 @@ a.chip-static:hover { background: var(--red); color: #fff; border-color: var(--r
    Print edition. Every page is a comic page: flat sheets cut at an angle, laid on a dotted paper gutter.
    No outlines and no shadows. Fills, Ben-Day dots, tilted caption labels and speech balloons carry the structure.
    =================================================================================================================== */
-:root { --gap: 12px; --dot: color-mix(in srgb, var(--ink) 20%, transparent); --dot-red: color-mix(in srgb, var(--red) 42%, transparent);
+:root { --gap: 12px; --dot: color-mix(in srgb, var(--ink) 14%, transparent); --dot-red: color-mix(in srgb, var(--red) 42%, transparent);
   --bd: radial-gradient(circle, var(--dot) 0 1.25px, transparent 1.45px) 0 0 / 7px 7px;
   --bd-red: radial-gradient(circle, var(--dot-red) 0 1.6px, transparent 1.8px) 0 0 / 7px 7px;
   --bd-dense: radial-gradient(circle, var(--dot) 0 2.1px, transparent 2.3px) 0 0 / 6px 6px;
-  --bd-paper: radial-gradient(circle, color-mix(in srgb, var(--ink) 15%, transparent) 0 1.35px, transparent 1.55px) 0 0 / 8px 8px;
+  --bd-paper: radial-gradient(circle, color-mix(in srgb, var(--ink) 11%, transparent) 0 .8px, transparent 1.1px) 0 0 / 12px 12px;
   --bd-splash: radial-gradient(circle, rgba(0, 0, 0, .16) 0 2.4px, transparent 2.6px) 0 0 / 8px 8px;
   --cut: 10px; }
 /* The gutter dots are pinned to the viewport so the sticky header and the page share one screen. */
@@ -364,7 +364,7 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 :focus-visible { outline: 2.5px solid var(--red); outline-offset: 2px; }
 
 /* Hero: the cover, cut hard across the bottom. */
-.hero { margin: var(--gap); border: 0; border-radius: 0; min-height: calc(100svh - 60px - var(--gap) * 2); overflow: hidden; background: var(--sheet); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 28px), 0 100%); }
+.hero { width: calc(100% - var(--gutter) * 2); max-width: calc(var(--page) - var(--gutter) * 2); margin: var(--gap) auto 0; border: 0; border-radius: 0; min-height: calc(100svh - 60px - var(--gap) * 2); overflow: hidden; background: var(--sheet); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 28px), 0 100%); }
 .hero::before { content: ""; position: absolute; inset: 0; background: var(--bd-dense); -webkit-mask-image: radial-gradient(70% 60% at 0% 100%, #000, transparent 70%), radial-gradient(60% 50% at 100% 0%, #000, transparent 70%); mask-image: radial-gradient(70% 60% at 0% 100%, #000, transparent 70%), radial-gradient(60% 50% at 100% 0%, #000, transparent 70%); pointer-events: none; }
 .pill { border: 0; border-radius: 3px; background: var(--chip); }
 .pill:focus-within { outline: 2.5px solid var(--red); outline-offset: 2px; }
@@ -400,8 +400,12 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .p-tiles .tile:nth-child(odd) { clip-path: polygon(0 0, 100% 6px, 100% 100%, 0 100%); }
 .p-tiles .tile:nth-child(even) { clip-path: polygon(0 6px, 100% 0, 100% 100%, 0 100%); }
 .p-tiles .tile:hover { background: var(--red) var(--bd-splash); color: #fff; }
+/* Two-ink icons: the tint layer prints in red under the black outline. */
+.p-tiles .tile { --icon-tint: var(--red); --icon-tint-o: .85; }
+.p-tiles .tile .icon { width: 30px; height: 30px; }
+.p-tiles .tile:hover { --icon-tint: #161514; --icon-tint-o: .35; }
 @media (max-width: 980px) {
-  .hero { margin: 8px; min-height: calc(86svh - 60px); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), 0 100%); }
+  .hero { margin: 8px auto 0; width: calc(100% - 16px); min-height: calc(86svh - 60px); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), 0 100%); }
   .p-proof, .p-layers, .p-nums, .p-live, .p-tiles { grid-column: span 12; grid-row: auto; }
   .p-proof { min-height: 380px; }
   .p-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -431,7 +435,7 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .comment::before { display: none; }
 
 /* Rule pages: a page of panels */
-.rule-page { max-width: 1180px; margin: 0 auto; padding: var(--gap) var(--gutter) 40px; }
+.rule-page { max-width: var(--page); margin: 0 auto; padding: var(--gap) var(--gutter) 40px; }
 .p-title { grid-column: span 12; padding: 40px 24px 34px; text-align: center; }
 .p-title .giant.md { margin: 0 auto; }
 .p-title .meta-row { justify-content: center; margin: 14px 0 0; }

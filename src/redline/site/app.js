@@ -619,7 +619,7 @@ async function renderExport() {
       <div class="field"><label>Format</label><div class="seg">
         <button class="${EXPORT.format === "agent" ? "on" : ""}" data-act="xf" data-v="agent">${icon("robot", "sm")}Agent prompt</button>
         <button class="${EXPORT.format === "markdown" ? "on" : ""}" data-act="xf" data-v="markdown">${icon("markdown-logo", "sm")}Markdown</button>
-        <button class="${EXPORT.format === "github" ? "on" : ""}" data-act="xf" data-v="github">${icon("github-logo", "sm")}GitHub review</button></div></div>
+        <button class="${EXPORT.format === "github" ? "on" : ""}" data-act="xf" data-v="github">${icon("github", "sm")}GitHub review</button></div></div>
       ${EXPORT.format === "agent" ? `<div class="field"><label for="tpl">Prompt</label><select id="tpl" data-act="xt">${M.templates.map((t) => `<option value="${t.id}" ${t.id === EXPORT.template ? "selected" : ""}>${esc(t.title)}</option>`).join("")}</select></div>` : ""}
       ${S.tab === "changes" ? `<div class="field"><label>Scope</label><div class="seg"><button class="${EXPORT.scope === "change" ? "on" : ""}" data-act="xs" data-v="change">This change</button><button class="${EXPORT.scope === "all" ? "on" : ""}" data-act="xs" data-v="all">Every change</button></div></div>` : ""}
       <textarea class="out" readonly spellcheck="false" aria-label="Export text">${esc(text)}</textarea>

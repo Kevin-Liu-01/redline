@@ -287,10 +287,10 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 
 /* Print edition: the review is a three-panel comic page. Flat sheets sit on a dotted paper gutter; no outlines,
    no shadows. Comments are speech balloons, white in light and cream on the dark page. */
-:root { --dot: color-mix(in srgb, var(--ink) 20%, transparent); --dot-red: color-mix(in srgb, var(--red) 40%, transparent);
+:root { --dot: color-mix(in srgb, var(--ink) 14%, transparent); --dot-red: color-mix(in srgb, var(--red) 40%, transparent);
   --bd: radial-gradient(circle, var(--dot) 0 1.15px, transparent 1.35px) 0 0 / 6px 6px;
   --bd-red: radial-gradient(circle, var(--dot-red) 0 1.4px, transparent 1.6px) 0 0 / 6px 6px;
-  --bd-paper: radial-gradient(circle, color-mix(in srgb, var(--ink) 15%, transparent) 0 1.3px, transparent 1.5px) 0 0 / 7px 7px; }
+  --bd-paper: radial-gradient(circle, color-mix(in srgb, var(--ink) 11%, transparent) 0 .8px, transparent 1.1px) 0 0 / 12px 12px; }
 body { background: var(--paper) var(--bd-paper); }
 .side, .main, .panel, .bar, .panel-h { background: var(--sheet); }
 .bar, .brand, .panel-h { border-bottom: 0; }

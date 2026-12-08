@@ -38,7 +38,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
               <Link href="/rules">Rules</Link>
               <Link href="/docs">Docs</Link>
               <a href={REPO} aria-label="GitHub repository">
-                <Icon name="github-logo" />
+                <Icon name="github" />
                 <span className="wide">GitHub</span>
               </a>
               <ThemeToggle />
