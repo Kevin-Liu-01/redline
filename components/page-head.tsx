@@ -1,15 +1,14 @@
+import { WinBrackets } from "./win-brackets";
+
 /*
  * A letter window: the letter printed from the riso proof (a halftone until the proof has rendered), inside four
- * corner marks. Hovered or tapped, the frame grows into a window onto the live proof and the corners ride out with it.
+ * bracket marks fitted to the letter's ink. On the homepage the lens opens from it.
  */
-export function Win({ at, children }: { at: string; children: string }) {
+export function Win({ at, i = 0, children }: { at: string; i?: number; children: string }) {
   return (
-    <span className="win" style={{ ["--bp" as string]: at }} tabIndex={0}>
+    <span className="win" style={{ ["--bp" as string]: at }} data-win={i} tabIndex={0} role="button" aria-label={`Look through the letter ${children}`}>
       <span className="glyph">{children}</span>
-      <span className="win-window" aria-hidden="true">
-        <canvas />
-        <i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" />
-      </span>
+      <i className="brk tl" /><i className="brk tr" /><i className="brk bl" /><i className="brk br" />
     </span>
   );
 }
@@ -21,8 +20,9 @@ export function PageHead({ title, wins = [], size = "sm", children }: { title: s
   return (
     <header className="page-head">
       <h1 className={`giant ${size}`}>
-        {[...title].map((ch, i) => (wins.includes(i) ? <Win key={i} at={SPOTS[wins.indexOf(i) % SPOTS.length]}>{ch}</Win> : ch))}
+        {[...title].map((ch, i) => (wins.includes(i) ? <Win key={i} i={wins.indexOf(i)} at={SPOTS[wins.indexOf(i) % SPOTS.length]}>{ch}</Win> : ch))}
       </h1>
+      {wins.length > 0 && <WinBrackets />}
       {children}
     </header>
   );

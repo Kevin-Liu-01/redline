@@ -8,7 +8,8 @@ import { exploded } from "@/lib/iso";
 import { Intake } from "./intake";
 import { ProofScene } from "./proof-scene";
 import { DiffAreas } from "./diff-areas";
-import { WinFeed } from "./win-feed";
+import { Lens } from "./lens";
+import { WinBrackets } from "@/components/win-brackets";
 
 /* The first 16 lines of the hero's file, as the exploded view's rows: added lines on the diff plane, flags struck. */
 const flagLines = new Set(hero.flags.map((f) => f.line));
@@ -34,11 +35,12 @@ export default function Home() {
     <main>
       <section className="hero" data-proof-windows>
         <DiffAreas />
-        <WinFeed />
+        <WinBrackets />
+        <Lens />
         <div className="hero-in">
           <h1 className="giant">
-            <span className="line">Dr<Win at="46% 48%">o</Win>p a di<Win at="58% 40%">f</Win>f.</span>
-            <span className="line">Re<Win at="52% 58%">a</Win>d the <em>red<Win at="62% 52%">l</Win>ine</em>.</span>
+            <span className="line">Dr<Win i={0} at="46% 48%">o</Win>p a di<Win i={1} at="58% 40%">f</Win>f.</span>
+            <span className="line">Re<Win i={2} at="52% 58%">a</Win>d the <em>red<Win i={3} at="62% 52%">l</Win>ine</em>.</span>
           </h1>
           <Intake />
         </div>
