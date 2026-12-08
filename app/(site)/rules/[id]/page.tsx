@@ -5,7 +5,6 @@ import { Iso } from "@/components/iso";
 import { CATEGORIES, REPO, RULES, RULE_BY_ID, languageNames, scopeName } from "@/lib/data";
 import { exploded, linesFrom, stack } from "@/lib/iso";
 import { Icon } from "@/components/icon";
-import { PageHead, PillNav } from "@/components/page-head";
 
 export const dynamicParams = false;
 
@@ -20,6 +19,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return r ? { title: r.title, description: r.why } : {};
 }
 
+const DETECT_ICON: Record<string, string> = { pattern: "magnifying-glass", change: "stack" };
+
 const tick = (s: string) => s.split(/(`[^`]+`)/g).map((part, i) => (part.startsWith("`") && part.endsWith("`") ? <code key={i}>{part.slice(1, -1)}</code> : part));
 
 export default async function RulePage({ params }: { params: Promise<{ id: string }> }) {
@@ -31,74 +32,78 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
   const next = RULES[i + 1];
   const sample = r.message;
   return (
-    <main>
-      <PageHead title={r.title} size="md">
+    <main className="rule-page comic-page">
+      <section className="panel-c shade p-title">
+        <h1 className="giant md">{r.title}</h1>
         <div className="meta-row">
           <span><span className={`sev ${r.severity}`} />{r.severity}</span>
           <span>{CATEGORIES[r.category]}</span>
           <code>{r.id}</code>
         </div>
+      </section>
+
+      <section className="panel-c p-fig" aria-label="The flagged example, layer by layer">
+        <span className="caption-c">The catch</span>
         <Iso
           className="rule-layers"
           items={exploded(linesFrom(r.bad, new Set(r.figure.bad)), ["code", "flags", "comments"], { code: "Code", flags: "Flag", comments: "Comment" })}
           label="The flagged example as three layers: the code, the flagged lines struck in red, and the comment"
         />
-        <div className="comment"><b>{r.title}.</b> {tick(sample)}</div>
-      </PageHead>
-      <PillNav items={[["/rules", "All rules"], ["#why", "Why"], ["#fix", "Fix"], ["#example", "Example"], ["#tests", "Tests"], ...(r.source ? [["#sources", "Sources"] as [string, string]] : []), ["#off", "Off"]]} />
-      <article className="prose center">
-          <h2 id="why">Why</h2>
-          <p>{tick(r.why)}</p>
-          <h2 id="fix">Fix</h2>
-          <p>{tick(r.fix)}</p>
+        <div className="balloon"><b>{r.title}.</b> {tick(sample)}</div>
+      </section>
 
-          <h2 id="example">Example</h2>
-          <div className="pair">
-            <figure className="bad">
-              <Iso className="pair-iso" items={stack(linesFrom(r.bad, new Set(r.figure.bad)), undefined, FIG_SCALE, 1.3)} label="Flagged, as a stack of lines with the flagged lines struck through" />
-              <figcaption>Flagged</figcaption>
-              <pre>{r.bad}</pre>
-            </figure>
-            <figure className="good">
-              <Iso className="pair-iso" items={stack(linesFrom(r.good, new Set(r.figure.good), "add"), undefined, FIG_SCALE, 1.3)} label="Better, as a stack of lines" />
-              <figcaption>Better</figcaption>
-              <pre>{r.good}</pre>
-            </figure>
-          </div>
+      <div className="p-text">
+        <section className="panel-c" id="why"><span className="caption-c">Why</span><p>{tick(r.why)}</p></section>
+        <section className="panel-c dotted" id="fix"><span className="caption-c red">Fix</span><p>{tick(r.fix)}</p></section>
+      </div>
 
-          <h2 id="tests">Tests</h2>
-          <div className="chips-row">
-            <span className="chip-static"><Icon name={r.detects === "pattern" ? "magnifying-glass" : r.detects === "change" ? "stack" : "tree-structure"} />{r.detects}</span>
-            {r.languages.map((l) => <span key={l} className="chip-static">{languageNames([l])}</span>)}
-            <span className="chip-static">{scopeName(r.scope)}</span>
-          </div>
-          <div className="cases-grid">
-            <div className="cases">{r.hits.map((c, k) => <div key={k} className="case bad">{c.path && <div className="path mono">{c.path}</div>}<pre>{c.text}</pre></div>)}</div>
-            <div className="cases">{r.clean.map((c, k) => <div key={k} className="case good">{c.path && <div className="path mono">{c.path}</div>}<pre>{c.text}</pre></div>)}</div>
-          </div>
+      <section className="panel-c p-bad" id="example">
+        <span className="caption-c red">Flagged</span>
+        <Iso className="pair-iso" items={stack(linesFrom(r.bad, new Set(r.figure.bad)), undefined, FIG_SCALE, 1.3)} label="Flagged, as a stack of lines with the flagged lines struck through" />
+        <pre>{r.bad}</pre>
+      </section>
+      <section className="panel-c p-good">
+        <span className="caption-c">Better</span>
+        <Iso className="pair-iso" items={stack(linesFrom(r.good, new Set(r.figure.good), "add"), undefined, FIG_SCALE, 1.3)} label="Better, as a stack of lines" />
+        <pre>{r.good}</pre>
+      </section>
 
-          {r.source && (
-            <>
-              <h2 id="sources">Sources</h2>
-              <ul>
-                {r.source.links.map((l) => <li key={l.url}><a href={l.url} rel="noopener noreferrer">{l.label}</a></li>)}
-                {r.source.notes.map((n) => <li key={n}>{n}</li>)}
-              </ul>
-            </>
-          )}
+      <section className="panel-c p-tests" id="tests">
+        <span className="caption-c">Tests</span>
+        <div className="chips-row">
+          <span className="chip-static"><Icon name={DETECT_ICON[r.detects] ?? "tree-structure"} />{r.detects}</span>
+          {r.languages.map((l) => <span key={l} className="chip-static">{languageNames([l])}</span>)}
+          <span className="chip-static">{scopeName(r.scope)}</span>
+        </div>
+        <div className="cases-grid">
+          <div className="cases">{r.hits.map((c, k) => <div key={k} className="case bad">{c.path && <div className="path mono">{c.path}</div>}<pre>{c.text}</pre></div>)}</div>
+          <div className="cases">{r.clean.map((c, k) => <div key={k} className="case good">{c.path && <div className="path mono">{c.path}</div>}<pre>{c.text}</pre></div>)}</div>
+        </div>
+      </section>
 
-          <h2 id="off">Off</h2>
-          <pre>{JSON.stringify({ rules: { disable: [r.id] } }, null, 2)}</pre>
-          <div className="chips-row">
-            <a className="chip-static" href={`${REPO}/search?q=${encodeURIComponent(`"${r.id}"`)}&type=code`}><Icon name="code" />Source</a>
-            <a className="chip-static" href={`${REPO}/issues/new?title=${encodeURIComponent(`${r.id}: `)}`}><Icon name="bug" />Report</a>
-          </div>
+      {r.source && (
+        <section className="panel-c dotted p-src" id="sources">
+          <span className="caption-c">Sources</span>
+          <ul>
+            {r.source.links.map((l) => <li key={l.url}><a href={l.url} rel="noopener noreferrer">{l.label}</a></li>)}
+            {r.source.notes.map((n) => <li key={n}>{n}</li>)}
+          </ul>
+        </section>
+      )}
 
-          <nav className="pager" aria-label="More rules">
-            {prev ? <Link href={`/rules/${prev.id}`}>← {prev.title}</Link> : <span />}
-            {next ? <Link href={`/rules/${next.id}`}>{next.title} →</Link> : <span />}
-          </nav>
-      </article>
+      <section className={`panel-c p-off${r.source ? "" : " wide"}`} id="off">
+        <span className="caption-c">Off</span>
+        <pre>{JSON.stringify({ rules: { disable: [r.id] } }, null, 2)}</pre>
+        <div className="chips-row">
+          <a className="chip-static" href={`${REPO}/search?q=${encodeURIComponent(`"${r.id}"`)}&type=code`}><Icon name="code" />Source</a>
+          <a className="chip-static" href={`${REPO}/issues/new?title=${encodeURIComponent(`${r.id}: `)}`}><Icon name="bug" />Report</a>
+        </div>
+      </section>
+
+      <nav className="pager p-pager" aria-label="More rules">
+        {prev ? <Link href={`/rules/${prev.id}`}>← {prev.title}</Link> : <span />}
+        {next ? <Link href={`/rules/${next.id}`}>{next.title} →</Link> : <span />}
+      </nav>
     </main>
   );
 }

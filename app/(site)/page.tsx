@@ -46,44 +46,44 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="proof-band" aria-label={`${hero.path} printed as a city of characters, with what redline flagged in red`}>
-        <ProofScene />
-        <span className="crop tl" /><span className="crop tr" /><span className="crop bl" /><span className="crop br" />
-        <svg className="reg" viewBox="-12 -12 24 24" aria-hidden="true">
-          <g fill="none" strokeWidth="1.2"><circle r="7" stroke="var(--ink)" /><path d="M-11 0H11M0-11V11" stroke="var(--ink)" /></g>
-          <g fill="none" strokeWidth="1.2" transform="translate(1.1 -0.8)"><circle r="7" stroke="var(--red)" /><path d="M-11 0H11M0-11V11" stroke="var(--red)" /></g>
-        </svg>
-      </section>
+      <div className="wrap comic-page">
+        <section className="panel-c p-proof" aria-label={`${hero.path} printed as a city of characters, with what redline flagged in red`}>
+          <ProofScene />
+          <span className="caption-c">{hero.path.split("/").pop()}, printed</span>
+        </section>
 
-      <section className="wrap section" aria-label={`${hero.path} as four layers: code, what changed, what redline flagged, and the comments`}>
-        <Iso className="layers-iso" items={exploded(ROWS, ["code", "diff", "flags", "comments"], { code: "Code", diff: "Diff", flags: "Flags", comments: "Comments" })} label={`${hero.path} as four stacked layers: code, diff, flags and comments`} />
-      </section>
+        <section className="panel-c shade p-layers" aria-label="The same file as four layers">
+          <span className="caption-c">Four layers</span>
+          <Iso className="layers-iso" items={exploded(ROWS, ["code", "diff", "flags", "comments"], { code: "Code", diff: "Diff", flags: "Flags", comments: "Comments" })} label={`${hero.path} as four stacked layers: code, diff, flags and comments`} />
+        </section>
 
-      <section className="wrap section" aria-label="The review screen, live on the demo changes">
-        <div className="live-frame">
-          <div className="live-bar">
-            <span className="live-dots"><i /><i /><i /></span>
-            <span className="live-url">/review?demo</span>
-            <a className="meta-link" href="/review?demo"><Icon name="arrow-square-out" />Open</a>
-          </div>
-          <iframe src="/review?demo#search-api" title="The redline review screen, live on the demo changes" loading="lazy" />
-          <i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" />
-        </div>
-        <div className="nums">
+        <section className="panel-c dotted p-nums" aria-label="Numbers">
+          <span className="caption-c red">By the numbers</span>
           <span><b className="num">{RULES.length}</b>rules</span>
           <span><b className="num red">{high}</b>high</span>
           <span><b className="num">0</b>stored</span>
-        </div>
-      </section>
+        </section>
 
-      <nav className="wrap section tiles" aria-label="Ways in">
-        {WAYS.map((w) => {
-          const inner = (<><Icon name={w.icon} className="icon tile-icon" /><span>{w.label}</span></>);
-          return w.href.startsWith("http")
-            ? <a key={w.label} href={w.href} className="tile">{inner}</a>
-            : <Link key={w.label} href={w.href} className="tile">{inner}</Link>;
-        })}
-      </nav>
+        <section className="panel-c p-live" aria-label="The review screen, live on the demo changes">
+          <div className="live-frame">
+            <div className="live-bar">
+              <span className="live-dots"><i /><i /><i /></span>
+              <span className="live-url">/review?demo</span>
+              <a className="meta-link" href="/review?demo"><Icon name="arrow-square-out" />Open</a>
+            </div>
+            <iframe src="/review?demo#search-api" title="The redline review screen, live on the demo changes" loading="lazy" />
+          </div>
+        </section>
+
+        <nav className="p-tiles" aria-label="Ways in">
+          {WAYS.map((w) => {
+            const inner = (<><Icon name={w.icon} className="icon tile-icon" /><span>{w.label}</span></>);
+            return w.href.startsWith("http")
+              ? <a key={w.label} href={w.href} className="tile">{inner}</a>
+              : <Link key={w.label} href={w.href} className="tile">{inner}</Link>;
+          })}
+        </nav>
+      </div>
     </main>
   );
 }
