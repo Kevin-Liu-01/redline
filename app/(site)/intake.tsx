@@ -76,25 +76,25 @@ export function Intake() {
   }, [run]);
 
   return (
-    <section className={`drop${over ? " over" : ""}`} aria-label="Start a review">
+    <section className={`drop cel${over ? " over" : ""}`} aria-label="Start a review">
       <textarea
         className="field"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") run({ text }); }}
-        placeholder={"https://github.com/owner/repo/pull/123\n\nor paste the output of git diff"}
+        placeholder={"A GitHub pull request link, or the output of git diff"}
         aria-label="Pull request links or a diff"
         spellCheck={false}
       />
       <div className="drop-row">
-        <button className="btn primary" disabled={busy} onClick={() => run({ text })}>
+        <button className="btn ink red" disabled={busy} onClick={() => run({ text })}>
           <Icon name="git-pull-request" />Review
         </button>
-        <button className="btn" disabled={busy} onClick={() => fileRef.current?.click()}>
+        <button className="btn ink" disabled={busy} onClick={() => fileRef.current?.click()}>
           <Icon name="file-code" />Choose files
         </button>
         <input ref={fileRef} type="file" accept=".diff,.patch,.txt,text/plain" multiple hidden onChange={(e) => run({ files: [...(e.target.files ?? [])] })} />
-        <a className="btn" href="/review?demo">
+        <a className="btn ink" href="/review?demo">
           <Icon name="eye" />Open the demo
         </a>
         <span className="grow" />
