@@ -73,10 +73,7 @@ export default function Docs() {
         </nav>
         <article className="prose">
           <h1>Docs</h1>
-          <p className="lead">
-            redline has one engine and four ways in: this web app, a CLI that writes a static review site, a JSON API, and files made for agents. All
-            of them run the same {RULES.length} rules.
-          </p>
+          <p className="lead">One engine, four ways in.</p>
           <WaysIn rules={RULES.length} />
 
           <h2 id="start">Start a review</h2>

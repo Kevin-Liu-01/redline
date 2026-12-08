@@ -15,14 +15,14 @@ export function RuleList({ rows, categories, glyphs }: { rows: Row[]; categories
   return (
     <>
       <div className="rule-filter">
-        <input className="field" type="search" placeholder="Filter rules" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter rules" />
+        <input className="field" type="search" placeholder="Filter" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter rules" />
         {(["high", "medium", "low"] as const).map((s) => (
           <button key={s} className="chip" aria-pressed={sev === s} onClick={() => setSev(sev === s ? null : s)}>
             <span className={`sev ${s}`} />
             {s[0].toUpperCase() + s.slice(1)}
           </button>
         ))}
-        <span className="num" style={{ color: "var(--ink-3)", fontSize: 13 }}>{shown.length} shown</span>
+        <span className="num" style={{ color: "var(--ink-3)", fontSize: 13 }}>{shown.length}</span>
       </div>
       {Object.entries(categories).map(([cat, label]) => {
         const list = shown.filter((r) => r.category === cat);
@@ -31,11 +31,10 @@ export function RuleList({ rows, categories, glyphs }: { rows: Row[]; categories
           <section className="cat" key={cat} id={cat}>
             <h2>{glyphs[cat]}<span>{label}</span><span className="num">{list.length}</span></h2>
             {list.map((r) => (
-              <Link key={r.id} href={`/rules/${r.id}`} className="rule-row" prefetch={false}>
+              <Link key={r.id} href={`/rules/${r.id}`} className="rule-row" prefetch={false} title={r.why}>
                 <span className={`sev ${r.severity}`} aria-label={r.severity} />
                 <span className="t">{r.title}</span>
                 <span className="id">{r.id}</span>
-                <p>{r.why}</p>
               </Link>
             ))}
           </section>

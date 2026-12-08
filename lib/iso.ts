@@ -6,7 +6,7 @@
 import { type Box, iso } from "./scene-model";
 
 export type Tone = "ctx" | "add" | "flag" | "red" | "card" | "ink";
-export type Item = { box: Box; tone: Tone; label?: string };
+export type Item = { box: Box; tone: Tone; label?: string; alpha?: number; labelSide?: "under" | "left" };
 
 export const LINE_H = 0.42;
 export const LINE_GAP = 0.34;
@@ -69,9 +69,41 @@ export function faces(b: Box): [string, string, string] {
   ];
 }
 
-/** Where a label sits on screen: centered under the box's lowest corner. */
-export function labelPoint(b: Box): [number, number] {
+/** Where a label sits on screen: centered under the box's lowest corner, or off its left corner. */
+export function labelPoint(b: Box, side: "under" | "left" = "under"): [number, number] {
+  if (side === "left") return iso(b.x - b.w / 2, b.y, b.z + b.d / 2);
   const [x] = iso(b.x, b.y, b.z);
   const [, y] = iso(b.x + b.w / 2, b.y - b.h / 2, b.z + b.d / 2);
   return [x, y];
+}
+
+/**
+ * An exploded view of a review: the same file as stacked planes, one per layer, floating apart.
+ * Layers are drawn bottom up: code, then what changed, then what was flagged, then the comments.
+ */
+export function exploded(
+  lines: { len: number; indent: number; kind: "ctx" | "add" | "flag" }[],
+  layers: ("code" | "diff" | "flags" | "comments")[] = ["code", "diff", "flags", "comments"],
+  labels: Partial<Record<"code" | "diff" | "flags" | "comments", string>> = {},
+): Item[] {
+  const perChar = 0.24, rowZ = 0.95, gap = 2.3;
+  const n = lines.length;
+  const width = Math.max(...lines.map((l) => (l.indent + l.len) * perChar)) + 1.6;
+  const depth = n * rowZ + 1.2;
+  const items: Item[] = [];
+  const rows = lines.map((l, i) => ({ ...l, x0: -width / 2 + 0.8 + l.indent * perChar, w: Math.max(0.6, l.len * perChar), z: -depth / 2 + 0.6 + (i + 0.5) * rowZ }));
+  layers.forEach((layer, k) => {
+    const y = k * gap;
+    items.push({ box: { x: 0, y, z: 0, w: width, h: 0.12, d: depth }, tone: "card", alpha: 0.82, label: labels[layer], labelSide: "left" });
+    for (const r of rows) {
+      const bar = (tone: Tone, h = 0.22, extra = 0): Item => ({ box: { x: r.x0 - extra / 2 + (r.w + extra) / 2, y: y + 0.06 + h / 2, z: r.z, w: r.w + extra, h, d: rowZ * 0.55 }, tone });
+      if (layer === "code") items.push(bar("ctx"));
+      if (layer === "diff" && r.kind !== "ctx") items.push(bar("add"));
+      if (layer === "flags" && r.kind === "flag") items.push(bar("red", 0.16, 0.8));
+      if (layer === "comments" && r.kind === "flag") {
+        items.push({ box: { x: width / 2 - 2.1, y: y + 0.2, z: r.z, w: 3.4, h: 0.28, d: rowZ * 0.8 }, tone: "flag" });
+      }
+    }
+  });
+  return items;
 }

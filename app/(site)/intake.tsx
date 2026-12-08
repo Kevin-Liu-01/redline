@@ -44,10 +44,10 @@ export function Intake() {
       if (urls.length) {
         for (const u of urls) changes.push(await fetchPullRequest(u, token || undefined, (msg) => setStatus({ msg })));
       } else if (t) {
-        if (!LOOKS_LIKE_DIFF.test(t)) throw new Error("Paste a unified diff (from git diff or a .diff link) or a GitHub pull request link.");
+        if (!LOOKS_LIKE_DIFF.test(t)) throw new Error("Not a diff or a pull request link.");
         changes.push({ title: "Pasted diff", diff: t });
       }
-      if (!changes.length) throw new Error("Drop a .diff or .patch file, or paste a diff or a pull request link.");
+      if (!changes.length) throw new Error("Drop a .diff, or paste a diff or a pull request link.");
       await review(changes);
     } catch (e) {
       setStatus({ msg: e instanceof Error ? e.message : String(e), err: true });
@@ -82,7 +82,7 @@ export function Intake() {
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") run({ text }); }}
-        placeholder={"A GitHub pull request link, or the output of git diff"}
+        placeholder={"Pull request link or diff"}
         aria-label="Pull request links or a diff"
         spellCheck={false}
       />
@@ -91,28 +91,28 @@ export function Intake() {
           <Icon name="git-pull-request" />Review
         </button>
         <button className="btn ink" disabled={busy} onClick={() => fileRef.current?.click()}>
-          <Icon name="file-code" />Choose files
+          <Icon name="file-code" />Files
         </button>
         <input ref={fileRef} type="file" accept=".diff,.patch,.txt,text/plain" multiple hidden onChange={(e) => run({ files: [...(e.target.files ?? [])] })} />
         <a className="btn ink" href="/review?demo">
-          <Icon name="eye" />Open the demo
+          <Icon name="eye" />Demo
         </a>
         <span className="grow" />
         <span className="status" role="status">{status && !status.err ? status.msg : ""}</span>
       </div>
       {status?.err && <div className="status err" role="alert">{status.msg}</div>}
       <details className="token">
-        <summary>Private repository or rate-limited</summary>
+        <summary>Token</summary>
         <input
           className="field mono"
           type="password"
           autoComplete="off"
-          placeholder="GitHub token with read access"
+          placeholder="GitHub token"
           value={token}
           onChange={(e) => { setToken(e.target.value); try { sessionStorage.setItem("rl:gh", e.target.value); } catch { /* private mode */ } }}
           aria-label="GitHub token"
         />
-        <p>The token stays in this tab and goes only to api.github.com. Private files are read from the diff alone.</p>
+        <p>Stays in this tab.</p>
       </details>
     </section>
   );

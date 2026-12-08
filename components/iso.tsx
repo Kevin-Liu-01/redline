@@ -16,15 +16,17 @@ const FILL: Record<Tone, [string, string, string]> = {
 export function Iso({ items, label, className, pad = 0.5 }: { items: Item[]; label: string; className?: string; pad?: number }) {
   const f = frame(items, pad);
   const labelled = items.filter((i) => i.label);
-  const extraH = labelled.length ? 1.1 : 0;
+  const left = labelled.some((i) => i.labelSide === "left");
+  const extraH = labelled.some((i) => i.labelSide !== "left") ? 1.1 : 0;
+  const extraW = left ? 5 : 0;
   return (
-    <svg className={className} viewBox={`${f.x} ${f.y} ${f.w} ${f.h + extraH}`} role="img" aria-label={label}>
+    <svg className={className} viewBox={`${f.x - extraW} ${f.y} ${f.w + extraW} ${f.h + extraH}`} role="img" aria-label={label}>
       <g stroke="var(--cel-ink)" strokeWidth={0.045} strokeLinejoin="round">
         {sorted(items).map((it, k) => {
           const [top, side, front] = faces(it.box);
           const [a, b, c] = FILL[it.tone];
           return (
-            <g key={k}>
+            <g key={k} fillOpacity={it.alpha}>
               <polygon points={top} fill={a} />
               <polygon points={side} fill={b} />
               <polygon points={front} fill={c} />
@@ -33,9 +35,10 @@ export function Iso({ items, label, className, pad = 0.5 }: { items: Item[]; lab
         })}
       </g>
       {labelled.map((it, k) => {
-        const [x, y] = labelPoint(it.box);
+        const side = it.labelSide ?? "under";
+        const [x, y] = labelPoint(it.box, side);
         return (
-          <text key={k} x={x} y={y + 0.8} className="iso-label" fontSize={0.56} fill="var(--ink)" textAnchor="middle">
+          <text key={k} x={side === "left" ? x - 0.5 : x} y={side === "left" ? y + 0.25 : y + 0.8} className="iso-label" fontSize={side === "left" ? 0.78 : 0.56} fill="var(--ink)" textAnchor={side === "left" ? "end" : "middle"}>
             {it.label}
           </text>
         );

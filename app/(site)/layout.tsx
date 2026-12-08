@@ -47,12 +47,11 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         {children}
         <footer className="foot">
           <span>redline {VERSION}</span>
-          <a href={`${REPO}/blob/main/LICENSE`}>MIT license</a>
+          <a href={`${REPO}/blob/main/LICENSE`}>MIT</a>
           <a href={`${REPO}/fork`}>Fork</a>
           <a href={`${REPO}/archive/refs/heads/main.zip`}>Download</a>
           <Link href="/llms.txt">llms.txt</Link>
           <Link href="/rules.json">rules.json</Link>
-          <span>Katagami type, Phosphor icons</span>
         </footer>
       </body>
     </html>

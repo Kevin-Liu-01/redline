@@ -25,11 +25,7 @@ export default function RulesPage() {
   return (
     <main className="wrap" style={{ paddingTop: 40 }}>
       <div className="prose">
-        <h1>Rules</h1>
-        <p className="lead">
-          redline checks {RULES.length} things. Each rule below has its own page with the reason, the fix, examples it flags and leaves alone, and the
-          research it comes from.
-        </p>
+        <h1>Rules <span className="count num">{RULES.length}</span></h1>
       </div>
       <RuleList rows={rows} categories={CATEGORIES} glyphs={glyphs} />
     </main>
