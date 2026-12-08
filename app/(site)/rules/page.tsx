@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Iso } from "@/components/iso";
+import { PageHead } from "@/components/page-head";
 import { CATEGORIES, RULES } from "@/lib/data";
 import type { Item } from "@/lib/iso";
 import { RuleList } from "./rule-list";
@@ -23,10 +24,10 @@ export default function RulesPage() {
     return [cat, <Iso key={cat} className="cat-iso" items={bars} label={label} pad={0.3} />];
   }));
   return (
-    <main className="wrap" style={{ paddingTop: 40 }}>
-      <div className="prose">
-        <h1>Rules <span className="count num">{RULES.length}</span></h1>
-      </div>
+    <main>
+      <PageHead title="Rules" wins={[1, 4]}>
+        <p className="page-count num">{RULES.length}</p>
+      </PageHead>
       <RuleList rows={rows} categories={CATEGORIES} glyphs={glyphs} />
     </main>
   );

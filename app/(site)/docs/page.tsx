@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { WaysIn } from "@/components/figures";
+import { PageHead, PillNav } from "@/components/page-head";
 import { REPO, RULES, SITE, TEMPLATES } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Docs", description: "How to use redline: the web app, the CLI, the API, configs, your own rules, and agent surfaces." };
@@ -66,16 +67,13 @@ const RESPONSE = `{
 
 export default function Docs() {
   return (
-    <main className="wrap">
-      <div className="doc-grid">
-        <nav className="toc" aria-label="Sections">
-          {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
-        </nav>
-        <article className="prose">
-          <h1>Docs</h1>
-          <p className="lead">One engine, four ways in.</p>
-          <WaysIn rules={RULES.length} />
-
+    <main>
+      <PageHead title="Docs" wins={[1]}>
+        <p className="lead center">One engine, four ways in.</p>
+        <WaysIn rules={RULES.length} />
+      </PageHead>
+      <PillNav items={SECTIONS.map(([id, label]) => [`#${id}`, label])} />
+      <article className="prose center">
           <h2 id="start">Start a review</h2>
           <p>On the <Link href="/">home page</Link>, do any of these:</p>
           <ul>
@@ -227,8 +225,7 @@ export default function Docs() {
             <a href={`${REPO}/blob/main/docs/research.md`}>docs/research.md</a>. Then run <code>python scripts/sync_research.py</code>,{" "}
             <code>redline rules --format markdown &gt; docs/rules.md</code> and <code>python scripts/sync_web.py</code>, which also feed these pages.
           </p>
-        </article>
-      </div>
+      </article>
     </main>
   );
 }

@@ -122,7 +122,33 @@ def hero_json(demo: dict) -> dict:
     sev = {r.id: r.severity for r in builtin_rules()}
     title = {r.id: r.title for r in builtin_rules()}
     flags = [{"line": line, "spans": spans, "rule": rule, "severity": sev[rule], "title": title[rule], "message": msg} for rule, line, _end, spans, msg, new in f["findings"] if new]
-    return {"path": f["path"], "lines": [l[:76] for l in f["lines"]], "added": sorted(added), "flags": flags}
+    # Small diff windows around each flagged line: the removed and added rows of its hunk, two before and one after.
+    rows_all = []
+    for _old, new, _section, rows in f["hunks"]:
+        n = new
+        for row in rows:
+            tag, text = row[0], row[1:]
+            rows_all.append((tag, n if tag != "-" else None, text))
+            if tag != "-":
+                n += 1
+    snippets, seen = [], set()
+    for fl in flags:
+        if fl["line"] in seen:
+            continue
+        seen.add(fl["line"])
+        at = next(i for i, r in enumerate(rows_all) if r[1] == fl["line"])
+        window = rows_all[max(0, at - 2) : at + 2]
+        cut = min((len(t) - len(t.lstrip()) for _, _, t in window if t.strip()), default=0)
+        spans = [sp for x in flags if x["line"] == fl["line"] for sp in x["spans"]]
+        out = []
+        for tag, num, text in window:
+            t = text[cut:]
+            row = {"tag": tag, "n": num, "text": t[:54] + ("…" if len(t) > 54 else "")}
+            if num == fl["line"]:
+                row["spans"] = [[max(0, a - cut), min(54, b - cut)] for a, b in spans if b - cut > 0 and a - cut < 54]
+            out.append(row)
+        snippets.append({"rule": fl["rule"], "title": fl["title"], "severity": fl["severity"], "line": fl["line"], "rows": out})
+    return {"path": f["path"], "lines": [l[:76] for l in f["lines"]], "added": sorted(added), "flags": flags, "snippets": snippets}
 
 
 def outputs() -> dict[Path, str]:

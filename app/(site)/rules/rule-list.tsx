@@ -13,9 +13,9 @@ export function RuleList({ rows, categories, glyphs }: { rows: Row[]; categories
     return rows.filter((r) => (!sev || r.severity === sev) && (!needle || `${r.title} ${r.id} ${r.why}`.toLowerCase().includes(needle)));
   }, [rows, q, sev]);
   return (
-    <>
+    <div className="rules-wrap">
       <div className="rule-filter">
-        <input className="field" type="search" placeholder="Filter" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter rules" />
+        <input className="pill-field" type="search" placeholder="Filter" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter rules" />
         {(["high", "medium", "low"] as const).map((s) => (
           <button key={s} className="chip" aria-pressed={sev === s} onClick={() => setSev(sev === s ? null : s)}>
             <span className={`sev ${s}`} />
@@ -40,6 +40,6 @@ export function RuleList({ rows, categories, glyphs }: { rows: Row[]; categories
           </section>
         );
       })}
-    </>
+    </div>
   );
 }

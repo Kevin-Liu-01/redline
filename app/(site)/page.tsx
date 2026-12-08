@@ -2,11 +2,12 @@ import Link from "next/link";
 import hero from "@/app/_data/hero.json";
 import { Icon } from "@/components/icon";
 import { Iso } from "@/components/iso";
+import { Win } from "@/components/page-head";
 import { REPO, RULES } from "@/lib/data";
 import { exploded } from "@/lib/iso";
 import { Intake } from "./intake";
 import { ProofScene } from "./proof-scene";
-import { Reviewers } from "./reviewers";
+import { DiffAreas } from "./diff-areas";
 
 /* The first 16 lines of the hero's file, as the exploded view's rows: added lines on the diff plane, flags struck. */
 const flagLines = new Set(hero.flags.map((f) => f.line));
@@ -26,17 +27,12 @@ const WAYS = [
   { href: `${REPO}/archive/refs/heads/main.zip`, icon: "download-simple", label: "Download" },
 ];
 
-/** A letter window: the letter printed from the live proof below, framed by proof corners. */
-function Win({ at, children }: { at: string; children: string }) {
-  return <span className="win" style={{ ["--bp" as string]: at }}>{children}</span>;
-}
-
 export default function Home() {
   const high = RULES.filter((r) => r.severity === "high").length;
   return (
     <main>
       <section className="hero" data-proof-windows>
-        <Reviewers />
+        <DiffAreas />
         <div className="hero-in">
           <h1 className="giant">
             <span className="line">Dr<Win at="46% 48%">o</Win>p a di<Win at="58% 40%">f</Win>f.</span>

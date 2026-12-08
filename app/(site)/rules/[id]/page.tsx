@@ -5,6 +5,7 @@ import { Iso } from "@/components/iso";
 import { CATEGORIES, REPO, RULES, RULE_BY_ID, languageNames, scopeName } from "@/lib/data";
 import { exploded, linesFrom, stack } from "@/lib/iso";
 import { Icon } from "@/components/icon";
+import { PageHead, PillNav } from "@/components/page-head";
 
 export const dynamicParams = false;
 
@@ -30,31 +31,22 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
   const next = RULES[i + 1];
   const sample = r.message;
   return (
-    <main className="wrap">
-      <div className="doc-grid">
-        <nav className="toc" aria-label="On this page">
-          <Link href="/rules">All rules</Link>
-          <a href="#why">Why</a>
-          <a href="#fix">Fix</a>
-          <a href="#example">Example</a>
-          <a href="#tests">Tests</a>
-          {r.source && <a href="#sources">Sources</a>}
-          <a href="#off">Off</a>
-        </nav>
-        <article className="prose">
-          <div className="meta-row">
-            <span><span className={`sev ${r.severity}`} />{r.severity}</span>
-            <span>{CATEGORIES[r.category]}</span>
-            <code>{r.id}</code>
-          </div>
-          <h1>{r.title}</h1>
-          <Iso
-            className="rule-layers"
-            items={exploded(linesFrom(r.bad, new Set(r.figure.bad)), ["code", "flags", "comments"], { code: "Code", flags: "Flag", comments: "Comment" })}
-            label="The flagged example as three layers: the code, the flagged lines struck in red, and the comment"
-          />
-          <div className="comment"><b>{r.title}.</b> {tick(sample)}</div>
-
+    <main>
+      <PageHead title={r.title} size="md">
+        <div className="meta-row">
+          <span><span className={`sev ${r.severity}`} />{r.severity}</span>
+          <span>{CATEGORIES[r.category]}</span>
+          <code>{r.id}</code>
+        </div>
+        <Iso
+          className="rule-layers"
+          items={exploded(linesFrom(r.bad, new Set(r.figure.bad)), ["code", "flags", "comments"], { code: "Code", flags: "Flag", comments: "Comment" })}
+          label="The flagged example as three layers: the code, the flagged lines struck in red, and the comment"
+        />
+        <div className="comment"><b>{r.title}.</b> {tick(sample)}</div>
+      </PageHead>
+      <PillNav items={[["/rules", "All rules"], ["#why", "Why"], ["#fix", "Fix"], ["#example", "Example"], ["#tests", "Tests"], ...(r.source ? [["#sources", "Sources"] as [string, string]] : []), ["#off", "Off"]]} />
+      <article className="prose center">
           <h2 id="why">Why</h2>
           <p>{tick(r.why)}</p>
           <h2 id="fix">Fix</h2>
@@ -106,8 +98,7 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
             {prev ? <Link href={`/rules/${prev.id}`}>← {prev.title}</Link> : <span />}
             {next ? <Link href={`/rules/${next.id}`}>{next.title} →</Link> : <span />}
           </nav>
-        </article>
-      </div>
+      </article>
     </main>
   );
 }
