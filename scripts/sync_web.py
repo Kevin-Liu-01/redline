@@ -120,7 +120,8 @@ def hero_json(demo: dict) -> dict:
             if row[0] != "-":
                 n += 1
     sev = {r.id: r.severity for r in builtin_rules()}
-    flags = [{"line": line, "spans": spans, "rule": rule, "severity": sev[rule]} for rule, line, _end, spans, _msg, new in f["findings"] if new]
+    title = {r.id: r.title for r in builtin_rules()}
+    flags = [{"line": line, "spans": spans, "rule": rule, "severity": sev[rule], "title": title[rule], "message": msg} for rule, line, _end, spans, msg, new in f["findings"] if new]
     return {"path": f["path"], "lines": [l[:76] for l in f["lines"]], "added": sorted(added), "flags": flags}
 
 

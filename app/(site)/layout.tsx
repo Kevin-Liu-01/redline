@@ -27,6 +27,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
+        <div className="sheet">
         <header className="top">
           <div className="top-in">
             <Link href="/" className="mark" aria-label="redline home">
@@ -45,6 +46,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           </div>
         </header>
         {children}
+        </div>
         <footer className="foot">
           <span>redline {VERSION}</span>
           <a href={`${REPO}/blob/main/LICENSE`}>MIT</a>

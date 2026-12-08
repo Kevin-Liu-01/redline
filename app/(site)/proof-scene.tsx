@@ -223,8 +223,8 @@ export function ProofScene() {
         tLum.setSize(pw, ph); tRed.setSize(pw, ph);
         uniforms.res.value.set(pw, ph);
         const wide = w > 980;
-        viewH = wide ? 33 : 26;
-        shiftX = wide ? -0.3 : 0; // leave the left of the band for the headline
+        viewH = wide ? 30 : 24;
+        shiftX = 0;
         const aspect = w / h, halfH = viewH / 2, halfW = halfH * aspect;
         camera.left = -halfW + shiftX * 2 * halfW; camera.right = halfW + shiftX * 2 * halfW;
         camera.top = halfH; camera.bottom = -halfH;
@@ -244,7 +244,18 @@ export function ProofScene() {
         renderer.setRenderTarget(null); renderer.render(post, postCam);
       };
 
-      let pointerX = 0, pointerY = 0, px = 0, py = 0, raf = 0, visible = true;
+      let pointerX = 0, pointerY = 0, px = 0, py = 0, raf = 0, visible = false, heroVisible = false, lastShot = 0;
+      const heroEl = document.querySelector("[data-proof-windows]");
+      // Snapshots of the print fill the headline's letter windows while the hero is on screen.
+      const snapshot = (now: number) => {
+        if (!heroVisible || now - lastShot < 2200) return;
+        lastShot = now;
+        try {
+          const root = document.documentElement.style;
+          root.setProperty("--proof-img", `url(${canvas.toDataURL("image/webp", 0.7)})`);
+          root.setProperty("--proof-size", "760px auto");
+        } catch { /* unsupported */ }
+      };
       const t0 = performance.now();
       const STROKE = 1.5;
       const frame = (now: number) => {
@@ -266,11 +277,12 @@ export function ProofScene() {
         pen.visible = !done;
         if (cur) pen.position.set(cur.position.x + cur.scale.x, cur.position.y + 0.1, cur.position.z);
         draw();
-        if (!reduced && visible && document.visibilityState === "visible") raf = requestAnimationFrame(frame);
+        snapshot(now);
+        if (!reduced && (visible || heroVisible) && document.visibilityState === "visible") raf = requestAnimationFrame(frame);
         else raf = 0;
       };
       const kick = () => { if (!raf && !reduced) raf = requestAnimationFrame(frame); };
-      raf = requestAnimationFrame((n) => { frame(n); setState("live"); });
+      raf = requestAnimationFrame((n) => { heroVisible = !!heroEl && heroEl.getBoundingClientRect().bottom > 0; lastShot = -1e9; frame(n); setState("live"); });
 
       const onMove = (e: PointerEvent) => {
         const r = el.getBoundingClientRect();
@@ -278,8 +290,12 @@ export function ProofScene() {
         pointerY = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
         kick();
       };
-      const io = new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) kick(); });
+      const io = new IntersectionObserver((entries) => {
+        for (const en of entries) { if (en.target === el) visible = en.isIntersecting; else heroVisible = en.isIntersecting; }
+        if (visible || heroVisible) kick();
+      });
       io.observe(el);
+      if (heroEl) io.observe(heroEl);
       const ro = new ResizeObserver(() => { resize(); if (reduced) frame(performance.now()); kick(); });
       ro.observe(el);
       const onTheme = () => { repaint(); if (reduced) frame(performance.now()); kick(); };
@@ -305,14 +321,9 @@ export function ProofScene() {
 
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     if (saveData) { setState("failed"); return; }
-    const gate = new IntersectionObserver(([en]) => {
-      if (!en.isIntersecting) return;
-      gate.disconnect();
-      const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-      if (idle) idle(() => void start(), { timeout: 1000 }); else setTimeout(() => void start(), 150);
-    });
-    gate.observe(el);
-    return () => { gate.disconnect(); dispose(); };
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (idle) idle(() => void start(), { timeout: 1200 }); else setTimeout(() => void start(), 300);
+    return () => dispose();
   }, []);
 
   return (

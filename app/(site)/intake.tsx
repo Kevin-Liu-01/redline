@@ -76,44 +76,40 @@ export function Intake() {
   }, [run]);
 
   return (
-    <section className={`drop cel${over ? " over" : ""}`} aria-label="Start a review">
-      <textarea
-        className="field"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") run({ text }); }}
-        placeholder={"Pull request link or diff"}
-        aria-label="Pull request links or a diff"
-        spellCheck={false}
-      />
-      <div className="drop-row">
-        <button className="btn ink red" disabled={busy} onClick={() => run({ text })}>
-          <Icon name="git-pull-request" />Review
-        </button>
-        <button className="btn ink" disabled={busy} onClick={() => fileRef.current?.click()}>
-          <Icon name="file-code" />Files
-        </button>
-        <input ref={fileRef} type="file" accept=".diff,.patch,.txt,text/plain" multiple hidden onChange={(e) => run({ files: [...(e.target.files ?? [])] })} />
-        <a className="btn ink" href="/review?demo">
-          <Icon name="eye" />Demo
-        </a>
-        <span className="grow" />
-        <span className="status" role="status">{status && !status.err ? status.msg : ""}</span>
-      </div>
-      {status?.err && <div className="status err" role="alert">{status.msg}</div>}
-      <details className="token">
-        <summary>Token</summary>
-        <input
-          className="field mono"
-          type="password"
-          autoComplete="off"
-          placeholder="GitHub token"
-          value={token}
-          onChange={(e) => { setToken(e.target.value); try { sessionStorage.setItem("rl:gh", e.target.value); } catch { /* private mode */ } }}
-          aria-label="GitHub token"
+    <section className={`drop${over ? " over" : ""}`} aria-label="Start a review">
+      <div className="pill">
+        <textarea
+          className="pill-input"
+          rows={text.includes("\n") ? 6 : 1}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey || !text.includes("\n"))) { e.preventDefault(); run({ text }); } }}
+          placeholder="Pull request link or diff"
+          aria-label="Pull request links or a diff"
+          spellCheck={false}
         />
-        <p>Stays in this tab.</p>
-      </details>
+        <button className="btn red pill-go" disabled={busy} onClick={() => run({ text })}>
+          {busy ? "Reading" : "Review"}
+        </button>
+      </div>
+      <div className="drop-meta">
+        <button className="meta-link" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="file-code" />Files</button>
+        <input ref={fileRef} type="file" accept=".diff,.patch,.txt,text/plain" multiple hidden onChange={(e) => run({ files: [...(e.target.files ?? [])] })} />
+        <a className="meta-link" href="/review?demo"><Icon name="eye" />Demo</a>
+        <details className="token">
+          <summary className="meta-link"><Icon name="shield-warning" />Token</summary>
+          <input
+            className="field mono"
+            type="password"
+            autoComplete="off"
+            placeholder="GitHub token"
+            value={token}
+            onChange={(e) => { setToken(e.target.value); try { sessionStorage.setItem("rl:gh", e.target.value); } catch { /* private mode */ } }}
+            aria-label="GitHub token"
+          />
+        </details>
+      </div>
+      <div className={`status${status?.err ? " err" : ""}`} role={status?.err ? "alert" : "status"}>{status?.msg ?? ""}</div>
     </section>
   );
 }
