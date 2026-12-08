@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import hero from "@/app/_data/hero.json";
 import { Icon } from "@/components/icon";
 
@@ -41,7 +41,7 @@ export function Lens() {
   const [open, setOpen] = useState<number | null>(null);
   const st = useRef({ x: 0, y: 0, tx: 0, ty: 0, u: 0.5, v: 0.5, pu: 0.5, pv: 0.5, raf: 0, shown: false, open: false, ox: 0, oy: 0 });
 
-  const lines = [...new Set(hero.flags.map((f) => f.line))].sort((a, b) => a - b);
+  const lines = useMemo(() => [...new Set(hero.flags.map((f) => f.line))].sort((a, b) => a - b), []);
 
   useEffect(() => {
     const dpr = Math.min(2, devicePixelRatio || 1);
@@ -75,7 +75,7 @@ export function Lens() {
     const onClick = (e: MouseEvent) => {
       const w = (e.target as HTMLElement).closest?.<HTMLElement>(".win");
       if (!w) return;
-      s.ox = e.clientX; s.oy = e.clientY; s.pu = s.u; s.pv = s.v;
+      s.ox = e.clientX; s.oy = e.clientY; s.pu = 0.5; s.pv = 0.5;
       s.shown = false; setShown(false);
       s.open = true; setOpen(Number(w.dataset.win ?? 0) * 2 % lines.length);
     };
@@ -86,7 +86,7 @@ export function Lens() {
     // Each frame the proof renders, the lens and the open panel copy their part of it.
     const tap: Tap = (src) => {
       if (s.shown && lensCanvas.current) blit(src, lensCanvas.current, s.u, s.v);
-      if (s.open && bigCanvas.current) blit(src, bigCanvas.current, s.pu, s.pv, 0.8);
+      if (s.open && bigCanvas.current) blit(src, bigCanvas.current, s.pu, s.pv, 1);
     };
     const host = window as Window & { __proofTap?: Tap };
     host.__proofTap = tap;
@@ -103,6 +103,13 @@ export function Lens() {
   }, [lines.length]);
 
   const close = useCallback(() => { st.current.open = false; setOpen(null); }, []);
+  // The scene flies its camera to the open flag's line; closing lets it drift again.
+  useEffect(() => {
+    const host = window as Window & { __proofFocus?: (line: number | null) => void };
+    host.__proofFocus?.(open === null ? null : lines[open]);
+  }, [open, lines]);
+  useEffect(() => () => (window as Window & { __proofFocus?: (line: number | null) => void }).__proofFocus?.(null), []);
+
   useEffect(() => {
     if (open === null) return;
     const c = bigCanvas.current;
@@ -118,8 +125,9 @@ export function Lens() {
 
   const pan = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    st.current.pu = 0.2 + 0.6 * ((e.clientX - r.left) / r.width);
-    st.current.pv = 0.15 + 0.7 * ((e.clientY - r.top) / r.height);
+    // The scene has centered the flagged line; the pointer only nudges the view around it.
+    st.current.pu = 0.5 + 0.08 * ((e.clientX - r.left) / r.width - 0.5);
+    st.current.pv = 0.5 + 0.08 * ((e.clientY - r.top) / r.height - 0.5);
   };
 
   const line = open === null ? 0 : lines[open];

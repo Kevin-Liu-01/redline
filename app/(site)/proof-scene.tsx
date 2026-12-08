@@ -214,7 +214,14 @@ export function ProofScene() {
 
       const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
       const fileW = MAX_COLS * CHAR_W * 0.7, fileD = lines.length * ROW;
-      let viewH = 26, shiftX = 0;
+      let viewH = 26, shiftX = 0, aspect = 1;
+      // The frustum, for a view height: the band's own, or a close-up while a flagged line is in focus.
+      const frameView = (vh: number) => {
+        const halfH = vh / 2, halfW = halfH * aspect;
+        camera.left = -halfW + shiftX * 2 * halfW; camera.right = halfW + shiftX * 2 * halfW;
+        camera.top = halfH; camera.bottom = -halfH;
+        camera.updateProjectionMatrix();
+      };
       const resize = () => {
         const w = el.clientWidth, h = el.clientHeight;
         if (!w || !h) return;
@@ -225,10 +232,8 @@ export function ProofScene() {
         const wide = w > 980;
         viewH = wide ? 30 : 24;
         shiftX = 0;
-        const aspect = w / h, halfH = viewH / 2, halfW = halfH * aspect;
-        camera.left = -halfW + shiftX * 2 * halfW; camera.right = halfW + shiftX * 2 * halfW;
-        camera.top = halfH; camera.bottom = -halfH;
-        camera.updateProjectionMatrix();
+        aspect = w / h;
+        frameView(viewH);
       };
       resize();
 
@@ -245,10 +250,13 @@ export function ProofScene() {
       };
 
       let pointerX = 0, pointerY = 0, px = 0, py = 0, raf = 0, visible = false, heroVisible = false, lastShot = 0;
+      // Focus: the lens panel asks for one flagged line; the camera eases onto it and back.
+      let focus: { x: number; z: number; strike: number } | null = null, fk = 0;
+      const FOCUS_H = 17;
       const heroEl = document.querySelector("[data-proof-windows]");
       // Snapshots of the print fill the headline's letter windows while the hero is on screen.
       const snapshot = (now: number) => {
-        if (!heroVisible || now - lastShot < 2200) return;
+        if (!heroVisible || focus || fk > 0.01 || now - lastShot < 2200) return;
         lastShot = now;
         try {
           const root = document.documentElement.style;
@@ -264,25 +272,41 @@ export function ProofScene() {
         const drift = reduced ? 0.35 : 0.5 - 0.5 * Math.cos((t / 46) * Math.PI * 2);
         px += (pointerX - px) * 0.05; py += (pointerY - py) * 0.05;
         const target = new THREE.Vector3(fileW * 0.62 + px * 3, 0, 6 + drift * Math.max(0, fileD - 16) + py * 2);
-        camera.position.copy(target).add(new THREE.Vector3(7 + px * 5, 36, 27));
+        fk += ((focus ? 1 : 0) - fk) * 0.09;
+        const e = fk * fk * (3 - 2 * fk);
+        if (focus) target.lerp(new THREE.Vector3(focus.x, 0.6, focus.z), e);
+        else if (fk > 0.001) target.lerp(new THREE.Vector3(lastFocus.x, 0.6, lastFocus.z), e);
+        frameView(viewH + (FOCUS_H - viewH) * e);
+        camera.position.copy(target).add(new THREE.Vector3(7 + px * 5 * (1 - e), 36, 27));
         camera.lookAt(target);
         // The pen strikes each flagged line in turn, then lifts away.
-        const step = Math.max(0, t - 0.6) / STROKE;
+        const step = focus ? Math.max(flagLines.length, Math.max(0, t - 0.6) / STROKE) : Math.max(0, t - 0.6) / STROKE;
         const active = Math.min(flagLines.length - 1, Math.floor(step));
         strikes.forEach((s, i) => { s.scale.x = Math.max(0.0001, s.userData.len * Math.min(1, Math.max(0, step - i))); });
         const rise = (line: number) => { const i = flagLines.indexOf(line); const k = Math.min(1, Math.max(0, step - i - 0.2)); return 1 - Math.pow(1 - k, 3); };
         setRed(rise);
         const cur = strikes[active];
         const done = step >= flagLines.length;
-        pen.visible = !done;
-        if (cur) pen.position.set(cur.position.x + cur.scale.x, cur.position.y + 0.1, cur.position.z);
+        pen.visible = !done || !!focus;
+        const at = focus ? strikes[focus.strike] : cur;
+        if (at) pen.position.set(at.position.x + at.scale.x, at.position.y + 0.1 + (focus ? Math.sin(t * 2.2) * 0.12 : 0), at.position.z);
         draw();
         snapshot(now);
         (window as Window & { __proofTap?: (c: HTMLCanvasElement) => void }).__proofTap?.(canvas);
-        if (!reduced && (visible || heroVisible) && document.visibilityState === "visible") raf = requestAnimationFrame(frame);
+        if ((!reduced || focus || fk > 0.001) && (visible || heroVisible || focus || fk > 0.001) && document.visibilityState === "visible") raf = requestAnimationFrame(frame);
         else raf = 0;
       };
-      const kick = () => { if (!raf && !reduced) raf = requestAnimationFrame(frame); };
+      const kick = () => { if (!raf && (!reduced || focus || fk > 0.001)) raf = requestAnimationFrame(frame); };
+      let lastFocus = { x: 0, z: 0, strike: 0 };
+      const host = window as Window & { __proofFocus?: (line: number | null) => void };
+      host.__proofFocus = (line) => {
+        const spans = line ? flagged.get(line) : undefined;
+        if (!line || !spans) { focus = null; kick(); return; }
+        const a = Math.min(...spans.map((x) => x[0])), b = Math.max(...spans.map((x) => x[1]));
+        focus = { x: ((a + b) / 2) * CHAR_W, z: (line - 1) * ROW, strike: flagLines.indexOf(line) };
+        lastFocus = focus;
+        kick();
+      };
       raf = requestAnimationFrame((n) => { heroVisible = !!heroEl && heroEl.getBoundingClientRect().bottom > 0; lastShot = -1e9; frame(n); setState("live"); });
 
       const onMove = (e: PointerEvent) => {
@@ -309,6 +333,7 @@ export function ProofScene() {
 
       dispose = () => {
         cancelAnimationFrame(raf);
+        delete host.__proofFocus;
         io.disconnect(); ro.disconnect(); mo.disconnect();
         mq.removeEventListener("change", onTheme);
         removeEventListener("pointermove", onMove);
