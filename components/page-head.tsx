@@ -1,6 +1,17 @@
-/* A letter window: the letter printed from the riso proof (or a halftone, before the proof has rendered), in proof corners. */
+/*
+ * A letter window: the letter printed from the riso proof (a halftone until the proof has rendered), inside four
+ * corner marks. Hovered or tapped, the frame grows into a window onto the live proof and the corners ride out with it.
+ */
 export function Win({ at, children }: { at: string; children: string }) {
-  return <span className="win" style={{ ["--bp" as string]: at }}>{children}</span>;
+  return (
+    <span className="win" style={{ ["--bp" as string]: at }} tabIndex={0}>
+      <span className="glyph">{children}</span>
+      <span className="win-window" aria-hidden="true">
+        <canvas />
+        <i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" />
+      </span>
+    </span>
+  );
 }
 
 const SPOTS = ["46% 48%", "58% 40%", "52% 58%", "62% 52%", "40% 44%"];

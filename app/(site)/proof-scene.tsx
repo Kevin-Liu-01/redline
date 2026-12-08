@@ -278,6 +278,7 @@ export function ProofScene() {
         if (cur) pen.position.set(cur.position.x + cur.scale.x, cur.position.y + 0.1, cur.position.z);
         draw();
         snapshot(now);
+        (window as Window & { __proofTap?: (c: HTMLCanvasElement) => void }).__proofTap?.(canvas);
         if (!reduced && (visible || heroVisible) && document.visibilityState === "visible") raf = requestAnimationFrame(frame);
         else raf = 0;
       };

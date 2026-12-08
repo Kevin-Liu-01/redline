@@ -8,6 +8,7 @@ import { exploded } from "@/lib/iso";
 import { Intake } from "./intake";
 import { ProofScene } from "./proof-scene";
 import { DiffAreas } from "./diff-areas";
+import { WinFeed } from "./win-feed";
 
 /* The first 16 lines of the hero's file, as the exploded view's rows: added lines on the diff plane, flags struck. */
 const flagLines = new Set(hero.flags.map((f) => f.line));
@@ -33,6 +34,7 @@ export default function Home() {
     <main>
       <section className="hero" data-proof-windows>
         <DiffAreas />
+        <WinFeed />
         <div className="hero-in">
           <h1 className="giant">
             <span className="line">Dr<Win at="46% 48%">o</Win>p a di<Win at="58% 40%">f</Win>f.</span>
@@ -55,14 +57,16 @@ export default function Home() {
         <Iso className="layers-iso" items={exploded(ROWS, ["code", "diff", "flags", "comments"], { code: "Code", diff: "Diff", flags: "Flags", comments: "Comments" })} label={`${hero.path} as four stacked layers: code, diff, flags and comments`} />
       </section>
 
-      <section className="wrap section" aria-label="The review screen">
-        <figure className="shot cel">
-          <picture>
-            <source media="(prefers-color-scheme: dark)" srcSet="/screenshot-dark.png" />
-            {/* eslint-disable-next-line @next/next/no-img-element -- a static screenshot needs no image pipeline */}
-            <img src="/screenshot.png" width={1440} height={900} alt="redline showing a whole file with flagged lines and comments beside a findings panel" loading="lazy" decoding="async" />
-          </picture>
-        </figure>
+      <section className="wrap section" aria-label="The review screen, live on the demo changes">
+        <div className="live-frame">
+          <div className="live-bar">
+            <span className="live-dots"><i /><i /><i /></span>
+            <span className="live-url">/review?demo</span>
+            <a className="meta-link" href="/review?demo"><Icon name="arrow-square-out" />Open</a>
+          </div>
+          <iframe src="/review?demo#search-api" title="The redline review screen, live on the demo changes" loading="lazy" />
+          <i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" />
+        </div>
         <div className="nums">
           <span><b className="num">{RULES.length}</b>rules</span>
           <span><b className="num red">{high}</b>high</span>
