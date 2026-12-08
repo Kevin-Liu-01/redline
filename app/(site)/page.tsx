@@ -2,29 +2,36 @@ import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { Pipeline } from "@/components/figures";
 import { REPO, RULES } from "@/lib/data";
-import { HeroScene } from "./hero-scene";
+import hero from "@/app/_data/hero.json";
+import { ProofScene } from "./proof-scene";
 import { Intake } from "./intake";
 
 export default function Home() {
   const high = RULES.filter((r) => r.severity === "high").length;
   return (
     <main>
-      <section className="hero-band">
-        <div className="wrap hero-grid">
-          <div className="hero-copy">
-            <h1>
-              Drop a diff.
-              <br />
-              Read the <em>redline</em>.
-            </h1>
-            <p>
-              Paste a pull request link or a diff. redline shows every changed file in full and writes each problem as a comment that says what is
-              wrong, why it matters and what to do instead.
-            </p>
-            <Intake />
-          </div>
-          <HeroScene />
+      <section className="proof-band">
+        <ProofScene />
+        <span className="crop tl" /><span className="crop tr" /><span className="crop bl" /><span className="crop br" />
+        <svg className="reg" viewBox="-12 -12 24 24" aria-hidden="true">
+          <g fill="none" strokeWidth="1.2"><circle r="7" stroke="var(--ink)" /><path d="M-11 0H11M0-11V11" stroke="var(--ink)" /></g>
+          <g fill="none" strokeWidth="1.2" transform="translate(1.1 -0.8)"><circle r="7" stroke="var(--red)" /><path d="M-11 0H11M0-11V11" stroke="var(--red)" /></g>
+        </svg>
+        <div className="wrap proof-copy">
+          <h1>
+            Drop a diff.
+            <br />
+            Read the <em>redline</em>.
+          </h1>
+          <p>
+            Paste a pull request link or a diff. redline shows every changed file in full and writes each problem as a comment that says what is
+            wrong, why it matters and what to do instead.
+          </p>
+          <Intake />
         </div>
+        <p className="proof-caption">
+          <code>{hero.path}</code>, {hero.lines.length} lines, {hero.flags.length} flags. Each character is a block; red ink marks what redline flagged.
+        </p>
       </section>
 
       <section className="wrap section" aria-labelledby="how">

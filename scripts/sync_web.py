@@ -107,10 +107,29 @@ def demo_json() -> dict:
     return {"manifest": manifest, "details": details}
 
 
+def hero_json(demo: dict) -> dict:
+    """The homepage scene prints a real reviewed file: the demo's search.ts with redline's own findings."""
+    detail = next(d for d in demo["details"] if d["id"] == "search-api")
+    f = next(x for x in detail["files"] if x["path"] == "api/src/search.ts")
+    added = set()
+    for _old, new, _section, rows in f["hunks"]:
+        n = new
+        for row in rows:
+            if row[0] == "+":
+                added.add(n)
+            if row[0] != "-":
+                n += 1
+    sev = {r.id: r.severity for r in builtin_rules()}
+    flags = [{"line": line, "spans": spans, "rule": rule, "severity": sev[rule]} for rule, line, _end, spans, _msg, new in f["findings"] if new]
+    return {"path": f["path"], "lines": [l[:76] for l in f["lines"]], "added": sorted(added), "flags": flags}
+
+
 def outputs() -> dict[Path, str]:
+    demo = demo_json()
     return {
         ROOT / "app" / "_data" / "rules.json": json.dumps(rules_json(), ensure_ascii=False, separators=(",", ":")) + "\n",
-        ROOT / "public" / "demo" / "review.json": json.dumps(demo_json(), ensure_ascii=False, separators=(",", ":")) + "\n",
+        ROOT / "public" / "demo" / "review.json": json.dumps(demo, ensure_ascii=False, separators=(",", ":")) + "\n",
+        ROOT / "app" / "_data" / "hero.json": json.dumps(hero_json(demo), ensure_ascii=False, separators=(",", ":")) + "\n",
     }
 
 
