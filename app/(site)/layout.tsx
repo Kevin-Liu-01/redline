@@ -20,11 +20,30 @@ export const viewport: Viewport = {
   themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f7f6f3" }, { media: "(prefers-color-scheme: dark)", color: "#121211" }],
 };
 
+// The site's author: the same Person (by @id) as on www.kevinliu.studio, so search engines read one author across
+// Kevin's sites.
+const KEVIN = {
+  "@type": "Person",
+  "@id": "https://www.kevinliu.studio/#kevin",
+  name: "Kevin Liu",
+  url: "https://www.kevinliu.studio",
+  sameAs: ["https://github.com/Kevin-Liu-01", "https://x.com/kevskgs", "https://www.linkedin.com/in/kevin-liu-princeton"],
+};
+const JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "redline",
+  url: SITE,
+  author: KEVIN,
+  creator: KEVIN,
+}).replace(/</g, "\\u003c");
+
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON_LD }} />
       </head>
       <body>
         <div className="sheet">
@@ -54,6 +73,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           <a href={`${REPO}/archive/refs/heads/main.zip`}>Download</a>
           <Link href="/llms.txt">llms.txt</Link>
           <Link href="/rules.json">rules.json</Link>
+          <a href="https://www.kevinliu.studio">Kevin Liu</a>
         </footer>
       </body>
     </html>
