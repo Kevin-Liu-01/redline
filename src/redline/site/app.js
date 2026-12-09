@@ -136,6 +136,7 @@ function itemCount(it) { let n = 0; for (const [rule, c] of Object.entries(it.co
 function renderSide() {
   const side = $("#side");
   let h = `<div class="brand"><span class="mark"><i></i>${esc(M.title)}</span>
+    <button class="ibtn" data-act="skin" title="Skin: ${skinName()} (s)" aria-label="Next skin, now ${skinName()}">${icon("palette")}</button>
     <button class="ibtn" data-act="theme" title="Theme (t)" aria-label="Toggle theme">${icon(isDark() ? "sun" : "moon")}</button></div>
     <div class="tabs" role="tablist"><button class="tab ${S.tab === "changes" ? "on" : ""}" data-act="tab" data-tab="changes" role="tab">${icon("git-pull-request", "sm")}Changes</button>
     <button class="tab ${S.tab === "rules" ? "on" : ""}" data-act="tab" data-tab="rules" role="tab">${icon("list-checks", "sm")}Rules</button></div>`;
@@ -633,13 +634,21 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.ad
 function keysHelp() {
   const m = $("#modal");
   const keys = [["j / k", "Next / previous finding"], ["n / p", "Next / previous change"], ["v", "Whole, split, diff"], ["c", "Inline comments"], ["f", "Findings panel"],
-    ["o", "Existing flags"], ["x", "Mark reviewed"], ["d", "Dismiss current finding"], ["e", "Export"], ["r", "Rules view"], ["t", "Theme"], ["Esc", "Close"]];
+    ["o", "Existing flags"], ["x", "Mark reviewed"], ["d", "Dismiss current finding"], ["e", "Export"], ["r", "Rules view"], ["t", "Theme"], ["s", "Skin"], ["Esc", "Close"]];
   m.innerHTML = `<div class="modal-h"><h2>Keyboard</h2><button class="ibtn" data-act="close" aria-label="Close">${icon("x")}</button></div>
     <div class="modal-b"><div class="keys">${keys.map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join("")}</div></div><div class="modal-f"></div>`;
   if (!m.open) m.showModal();
 }
 
-/* Theme */
+/* Theme (light or dark) and skin (plain, comic, mono) are independent. The skin is set before first paint by the
+   page's head script, from ?skin= or the saved choice; plain means no data-skin at all. */
+const SKINS = ["plain", "comic", "mono"];
+function skinName() { return document.documentElement.dataset.skin || "plain"; }
+function cycleSkin() {
+  const next = SKINS[(SKINS.indexOf(skinName()) + 1) % SKINS.length];
+  if (next === "plain") delete document.documentElement.dataset.skin; else document.documentElement.dataset.skin = next;
+  store.set("skin", next); renderSide(); drawRail(); toast(`Skin: ${next}`);
+}
 function isDark() { const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
 function toggleTheme() { const next = isDark() ? "light" : "dark"; document.documentElement.dataset.theme = next; store.set("theme", next); renderSide(); drawRail(); }
 
@@ -695,6 +704,7 @@ document.addEventListener("click", async (e) => {
     case "export": openExport(); break;
     case "keys": keysHelp(); break;
     case "theme": toggleTheme(); break;
+    case "skin": cycleSkin(); break;
     case "close": $("#modal").close(); break;
     case "xf": EXPORT.format = t.dataset.v; store.set("exportFormat", EXPORT.format); renderExport(); break;
     case "xs": EXPORT.scope = t.dataset.v; renderExport(); break;
@@ -746,7 +756,7 @@ document.addEventListener("keydown", (e) => {
     o: () => { S.showOld = !S.showOld; save(); render(); },
     x: () => document.querySelector(".bar [data-act=review]")?.click(),
     d: () => { if (S.cur) { S.dismissing = S.cur; rerenderNote(S.cur); document.querySelector(".dismiss-form input")?.focus(); } },
-    e: openExport, r: () => { S.tab = S.tab === "rules" ? "changes" : "rules"; S.focusRule = null; render(); }, t: toggleTheme, "?": keysHelp,
+    e: openExport, r: () => { S.tab = S.tab === "rules" ? "changes" : "rules"; S.focusRule = null; render(); }, t: toggleTheme, s: cycleSkin, "?": keysHelp,
   };
   if (acts[k]) { e.preventDefault(); acts[k](); }
 });

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>{{title}}</title>
-<script>try{var t=JSON.parse(localStorage.getItem("rl:theme"));if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=JSON.parse(localStorage.getItem("rl:theme"));if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}try{var k=new URLSearchParams(location.search).get("skin")||JSON.parse(localStorage.getItem("rl:skin"));if(k==="comic"||k==="mono")document.documentElement.dataset.skin=k}catch(e){}</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>

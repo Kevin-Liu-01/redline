@@ -18,7 +18,7 @@ ICONS = [
     "Warning", "Info", "Lightbulb", "Robot", "MarkdownLogo", "Keyboard", "ArrowUp", "ArrowDown",
     "SidebarSimple", "Code", "Prohibit", "ArrowCounterClockwise", "Lightning", "ShieldWarning", "Bug", "TestTube",
     "TreeStructure", "Sparkle", "Broom", "Hourglass", "Atom", "BracketsCurly", "PuzzlePiece", "ArrowSquareOut",
-    "Minus", "Plus", "DotsThreeVertical", "List", "Funnel", "ClockCounterClockwise",
+    "Minus", "Plus", "DotsThreeVertical", "List", "Funnel", "ClockCounterClockwise", "Palette",
 ]
 # GitHub's mark (the Invertocat), as published by GitHub and mirrored by Simple Icons (CC0).
 GITHUB_MARK = ("M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61"
