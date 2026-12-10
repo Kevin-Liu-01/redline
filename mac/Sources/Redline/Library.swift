@@ -48,6 +48,7 @@ final class Library {
         mergeRules(m["rules"] as? [[String: Any]] ?? [])
         m["rules"] = rules
         m["groups"] = groups()
+        m["host"] = ["agent": Workspace.Agent.installed?.rawValue ?? ""]
         if let s = await setup() { m["setup"] = s }
         base = m
         watcher.watch(repos)
@@ -177,7 +178,14 @@ final class Library {
         do {
             let a = try await Engine.shared.run(["title": name, "groups": [["name": name, "items": items]]])
             mergeRules(a.manifest["rules"] as? [[String: Any]] ?? [])
-            repoRows[repo] = a.rows
+            // Uncommitted work and the checked-out branch are files on disk here, so the page may edit and commit them.
+            let editable = Set(items.filter { $0["kind"] as? String == "worktree" || $0["head"] as? String == "HEAD" }.compactMap { $0["id"] as? String })
+            repoRows[repo] = a.rows.map { row in
+                var r = row
+                r["repo"] = repo
+                if editable.contains(r["id"] as? String ?? "") { r["edit"] = true }
+                return r
+            }
             for d in a.details { if let id = d["id"] as? String { details[id] = d } }
         } catch {
             repoRows[repo] = []
@@ -234,6 +242,16 @@ final class Library {
         }
         log.info("read \(r, privacy: .public) again: \(fresh.count) open changes moved")
         page?.update(groups: groups(), details: fresh)
+    }
+
+    /// A repository the page may read, write and commit in: only one added here, never a path the page made up.
+    func workspace(_ repo: String?) -> String? {
+        repo.flatMap { repos.contains($0) ? $0 : nil }
+    }
+
+    /// The page saved or committed in repo: read it again now rather than waiting for the file watcher.
+    func touched(_ repo: String) {
+        Task { await refreshRepo(repo) }
     }
 
     func refreshAll() async {

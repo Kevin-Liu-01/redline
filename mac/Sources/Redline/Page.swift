@@ -145,12 +145,50 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             if let path = body["path"] as? String { library.add([URL(fileURLWithPath: path)]) }
         case "unrepo":
             if let repo = body["repo"] as? String { library.remove(repo) }
+        case "read", "write", "status", "commit", "fix":
+            if let cb = body["cb"] as? Int { answer(cb, type, body) }
         case "chrome":
             web.zones = Self.rects(body["zones"])
             web.holes = Self.rects(body["holes"])
         default:
             break
         }
+    }
+
+    /// Editing requests: each carries a callback number, and the page's promise for it settles with the result or an error.
+    private func answer(_ cb: Int, _ type: String, _ body: [String: Any]) {
+        Task {
+            do {
+                guard let repo = library.workspace(body["repo"] as? String) else { throw WorkspaceError(message: "That repository is not added to redline.") }
+                let path = body["path"] as? String ?? ""
+                let value: [String: Any]
+                switch type {
+                case "read":
+                    let f = try Workspace.read(repo, path)
+                    value = ["text": f.text, "hash": f.hash]
+                case "write":
+                    value = ["hash": try Workspace.write(repo, path, body["text"] as? String ?? "", expect: body["hash"] as? String ?? "")]
+                    library.touched(repo)
+                case "status":
+                    value = try await Workspace.status(repo)
+                case "commit":
+                    value = ["done": try await Workspace.commit(repo, paths: body["paths"] as? [String] ?? [], message: body["message"] as? String ?? "")]
+                    library.touched(repo)
+                default:
+                    guard let agent = Workspace.Agent.installed else { throw WorkspaceError(message: "Install Claude Code or Codex to hand findings to an agent.") }
+                    value = ["agent": agent.rawValue, "said": try await agent.run(body["prompt"] as? String ?? "", in: repo)]
+                    library.touched(repo)
+                }
+                reply(cb, nil, value)
+            } catch {
+                reply(cb, error.localizedDescription, nil)
+            }
+        }
+    }
+
+    private func reply(_ cb: Int, _ error: String?, _ value: [String: Any]?) {
+        guard let a = try? Self.json([cb, error ?? NSNull(), value ?? NSNull()] as [Any]) else { return }
+        call("redline.reply(...\(a))")
     }
 
     private static func rects(_ v: Any?) -> [CGRect] {

@@ -38,6 +38,12 @@ function openInEditor(fileIdx, line) {
   const f = DATA[S.id]?.files[fileIdx];
   if (HOST && f && f.status !== "deleted") HOST.postMessage({ type: "open", id: S.id, path: f.path, line: line || 1 });
 }
+/* A request the host answers later: the promise settles when it calls redline.reply with this number. */
+const CALLS = new Map();
+let callN = 0;
+function ask(type, body) {
+  return new Promise((ok, no) => { const cb = ++callN; CALLS.set(cb, [ok, no]); HOST.postMessage({ type, cb, ...body }); });
+}
 if (EMBED) document.documentElement.classList.add("embed");
 if (HOST) document.documentElement.classList.add("host");
 
@@ -57,6 +63,8 @@ window.redline = {
   fail(id, msg) { FAILED[id] = msg; (waiting[id] || []).forEach((f) => f(null)); delete waiting[id]; },
   /* Host only: work under way with nothing to show yet, such as reading a repository just added. */
   busy(label) { $("#doc").innerHTML = loaderHTML(label); },
+  /* Host only: the answer to ask(). */
+  reply(cb, err, value) { const c = CALLS.get(cb); CALLS.delete(cb); if (c) { if (err) c[1](new Error(err)); else c[0](value); } },
   /* Host only: a row's counts once its change is read. */
   row(r) {
     for (const it of [...M.groups.flatMap((g) => g.items), ...ITEMS]) if (it.id === r.id) Object.assign(it, r, { pending: false });
@@ -274,6 +282,7 @@ function renderBar() {
       <button class="ibtn ${S.comments ? "on" : ""}" data-act="comments" data-tip="Comments" data-key="c" aria-label="Toggle inline comments" aria-pressed="${S.comments}">${icon("chat-circle-text")}</button>
       <button class="ibtn ${dn ? "on" : ""}" data-act="review" data-id="${esc(it.id)}" data-tip="Reviewed" data-key="x" aria-label="Mark reviewed" aria-pressed="${dn}">${icon(dn ? "check-circle" : "circle")}</button>
       <button class="btn" data-act="panel" data-tip="Findings" data-key="f" aria-pressed="${panelOpen()}"><span class="sev high"></span><span class="num pos">${posText(n)}</span></button>
+      ${it.edit && HOST ? `<button class="btn" data-act="commit" data-tip="Commit" data-key="g">${icon("git-commit", "sm")}<span class="lbl-wide">Commit</span></button>` : ""}
       <button class="btn primary" data-act="export" data-tip="Export" data-key="e">${icon("export", "sm")}<span class="lbl-wide">Export</span></button>
     </div>`;
   slideSegs(bar);
@@ -361,7 +370,7 @@ function noteHTML(f) {
   const r = f.r, open = S.open.has(f.fid), dis = S.dismissed[f.fid];
   let h = `<div class="nf ${f.added ? "" : "off"}" data-fid="${esc(f.fid)}" id="n-${esc(f.fid)}"><div class="note-h"><span class="sev ${r.severity}"></span>
     <p><b>${esc(r.title)}.</b> ${md(f.msg)}${f.added ? "" : ` <span class="tag">existing</span>`}</p>
-    <span class="acts"><button class="ibtn" data-act="explain" data-tip="Why and how to fix" aria-label="Explain" aria-expanded="${open}">${icon("lightbulb", "sm")}</button>
+    <span class="acts">${editable() ? `<button class="ibtn" data-act="ed-open" data-tip="Edit here" aria-label="Edit this line">${icon("pencil-simple", "sm")}</button>${M.host?.agent ? fixHTML(f, true) : ""}` : ""}<button class="ibtn" data-act="explain" data-tip="Why and how to fix" aria-label="Explain" aria-expanded="${open}">${icon("lightbulb", "sm")}</button>
     <button class="ibtn" data-act="mute" data-tip="Hide this rule" aria-label="Hide rule">${icon("eye-slash", "sm")}</button>
     <button class="ibtn" data-act="dismiss" data-tip="Dismiss" data-key="d" aria-label="Dismiss">${icon(dis ? "arrow-counter-clockwise" : "x", "sm")}</button></span></div>`;
   if (open) h += `<div class="more"><div><b>Why.</b> ${md(r.why)}</div><div><b>Fix.</b> ${md(r.fix)}</div>${r.bad ? `<div class="ex"><pre class="bad">${esc(r.bad)}</pre><pre class="good">${esc(r.good)}</pre></div>` : ""}</div>`;
@@ -483,7 +492,7 @@ function fileHTML(f, d) {
   else body = mode === "whole" ? wholeFile(f, d) : mode === "split" ? splitFile(f, d) : changesFile(f, d);
   return `<section class="file ${folded ? "folded" : ""}" id="F-${f.idx}" data-f="${f.idx}">
     <div class="fh" data-act="fold" data-f="${f.idx}">${icon("caret-down", "sm chev")}<span class="path">${f.old ? esc(f.old) + " → " : ""}${parts.length ? esc(parts.join("/")) + "/" : ""}<b>${esc(name)}</b></span>${tag}
-    <span class="stat num">${n ? `<span class="count hot">${n}</span>` : ""}<span class="plus">+${f.add}</span><span>−${f.del}</span></span>${HOST && f.status !== "deleted" ? `<button class="ibtn fh-edit" data-act="edit" data-f="${f.idx}" aria-label="Open in editor" data-tip="Open in editor">${icon("arrow-square-out")}</button>` : ""}</div>
+    <span class="stat num">${n ? `<span class="count hot">${n}</span>` : ""}<span class="plus">+${f.add}</span><span>−${f.del}</span></span>${editable() && f.status !== "deleted" ? `<button class="ibtn fh-edit" data-act="ed-open" data-f="${f.idx}" aria-label="Edit ${esc(name)}" data-tip="Edit">${icon("pencil-simple")}</button>` : ""}${HOST && f.status !== "deleted" ? `<button class="ibtn fh-edit" data-act="edit" data-f="${f.idx}" aria-label="Open in editor" data-tip="Open in editor">${icon("arrow-square-out")}</button>` : ""}</div>
     <div class="code ${mode}">${body}</div></section>`;
 }
 
@@ -817,6 +826,9 @@ function openExport() { const m = $("#modal"); renderExport(); if (!m.open) { if
 let undoFn = null;
 function toast(msg, undo = null) {
   const t = $("#toast");
+  // An open dialog sits in the top layer, so the toast moves inside it to stay visible.
+  const m = $("#modal"), layer = m.open && !m.classList.contains("closing") ? m : document.body;
+  if (t.parentNode !== layer) layer.appendChild(t);
   t.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button data-act="undo">Undo <kbd>z</kbd></button>` : ""}`;
   undoFn = undo;
   t.classList.remove("on"); void t.offsetWidth; t.classList.add("on");
@@ -826,7 +838,7 @@ function armToast(ms) { clearTimeout(toast.t); toast.t = setTimeout(() => { $("#
 function keysHelp() {
   const m = $("#modal");
   const keys = [["j / k", "Next / previous finding"], ["n / p", "Next / previous change"], ["v", "Whole, split, diff"], ["c", "Inline comments"], ["a", "Display: colors, size, wrap"], ["f", "Findings panel"],
-    ["o", "Existing flags"], ["x", "Mark reviewed"], ["d", "Dismiss current finding"], ["e", "Export"], ["r", "Rules view"], ["t", "Theme"], ["s", "Skin"], ["Esc", "Close"]];
+    ["o", "Existing flags"], ["x", "Mark reviewed"], ["d", "Dismiss current finding"], ["e", "Export"], ...(HOST ? [["g", "Commit"]] : []), ["r", "Rules view"], ["t", "Theme"], ["s", "Skin"], ["Esc", "Close"]];
   m.innerHTML = `<div class="modal-h"><h2>Keyboard</h2><button class="ibtn" data-act="close" aria-label="Close">${icon("x")}</button></div>
     <div class="modal-b"><div class="keys">${keys.map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join("")}</div></div><div class="modal-f"></div>`;
   if (!m.open) m.showModal();
@@ -953,15 +965,188 @@ function popCheck(id) {
   document.querySelectorAll(`.item[data-id="${CSS.escape(id)}"] .check, .bar [data-act=review]`).forEach((el) => { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); });
 }
 
+/*
+ * Editing, in the Mac app. A change that is files on disk here (uncommitted work, or the checked-out branch) can be
+ * edited in a window, handed one finding at a time to a coding agent, and committed like `git commit`. The review
+ * redraws from disk after each save, fix and commit.
+ */
+function editable() { const it = HOST && ITEMS.find((x) => x.id === S.id); return it?.edit && it.repo ? it : null; }
+function showModal(kind) { const m = $("#modal"); m.className = `modal ${kind}`; if (!m.open) m.showModal(); return m; }
+function requestClose() {
+  const ta = $("#modal .ed-text");
+  if (ta && ta.value !== ED.saved && !ED.warned) { ED.warned = true; toast("Unsaved edits. Close again to drop them."); return; }
+  closeModal();
+}
+
+const ED = { repo: null, path: null, hash: null, saved: "", warned: false, indent: "  " };
+async function openEditor(fileIdx, line = 1, fid = null) {
+  const it = editable(), f = DATA[S.id]?.files[fileIdx];
+  if (!it || !f) return;
+  let got;
+  try { got = await ask("read", { repo: it.repo, path: f.path }); } catch (err) { toast(err.message); return; }
+  const indent = got.text.match(/^(\t| +)\S/m)?.[1];
+  Object.assign(ED, { repo: it.repo, path: f.path, hash: got.hash, saved: got.text, warned: false, indent: indent?.[0] === "\t" ? "\t" : indent?.length === 4 ? "    " : "  " });
+  const fd = fid && DATA[S.id].findings.find((x) => x.fid === fid);
+  const parts = f.path.split("/"), name = parts.pop();
+  const m = showModal("editor");
+  m.innerHTML = `<div class="modal-h">${icon("pencil-simple")}<h2 class="ed-path">${parts.length ? esc(parts.join("/")) + "/" : ""}<b>${esc(name)}</b><span class="ed-dirty" hidden>Edited</span></h2><button class="ibtn" data-act="close" aria-label="Close">${icon("x")}</button></div>
+    ${fd ? `<div class="ed-brief"><span class="sev ${fd.r.severity}"></span><div><p><b>${esc(fd.r.title)}.</b> ${md(fd.msg)}</p><p><b>Fix.</b> ${md(fd.r.fix)}</p></div>${fd.r.good ? `<div class="ex"><pre class="good">${esc(fd.r.good)}</pre></div>` : ""}</div>` : ""}
+    <div class="ed"><pre class="ed-ln" aria-hidden="true"></pre><textarea class="ed-text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(f.path)}"></textarea></div>
+    <div class="modal-f"><span class="hint"><kbd>⌘S</kbd> saves <kbd>Esc</kbd> closes</span>${fd && M.host?.agent ? fixHTML(fd) : ""}<button class="btn primary" data-act="ed-save">${icon("floppy-disk", "sm")}Save</button></div>`;
+  const ta = m.querySelector(".ed-text");
+  ta.value = got.text;
+  edGutter();
+  const at = got.text.split("\n").slice(0, Math.max(0, line - 1)).reduce((n, l) => n + l.length + 1, 0);
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(at, at);
+  ta.scrollTop = Math.max(0, (line - 6) * parseFloat(getComputedStyle(ta).lineHeight));
+  ta.dispatchEvent(new Event("scroll"));
+}
+function edGutter() {
+  const ta = $("#modal .ed-text"), ln = $("#modal .ed-ln");
+  if (!ta) return;
+  const n = ta.value.split("\n").length;
+  if (+ln.dataset.n !== n) { ln.dataset.n = n; ln.textContent = Array.from({ length: n }, (_, i) => i + 1).join("\n"); }
+  $("#modal .ed-dirty").hidden = ta.value === ED.saved;
+}
+async function saveEditor() {
+  const ta = $("#modal .ed-text");
+  if (!ta) return;
+  try {
+    const r = await ask("write", { repo: ED.repo, path: ED.path, text: ta.value, hash: ED.hash });
+    Object.assign(ED, { hash: r.hash, saved: ta.value, warned: false });
+    edGutter();
+    toast(`Saved ${ED.path.split("/").pop()}`);
+  } catch (err) { toast(err.message); }
+}
+/* After an agent changed the file under an open editor with no unsaved edits, show what it wrote. */
+async function reloadEditor(path) {
+  const ta = $("#modal .ed-text");
+  if (!ta || ED.path !== path || ta.value !== ED.saved) return;
+  try {
+    const got = await ask("read", { repo: ED.repo, path });
+    const y = ta.scrollTop;
+    Object.assign(ED, { hash: got.hash, saved: got.text });
+    ta.value = got.text; ta.scrollTop = y; edGutter();
+  } catch (err) { toast(err.message); }
+}
+
+/* One finding to a coding agent, run headless in the repository with leave to edit files and nothing else. */
+const FIXING = new Set(), FIXED = [];
+function fixHTML(f, small = false) {
+  const busy = FIXING.has(f.fid), who = M.host.agent;
+  const label = busy ? `${who} is fixing this` : `Fix with ${who}`;
+  return small
+    ? `<button class="ibtn ${busy ? "busy" : ""}" data-act="fix" data-fid="${esc(f.fid)}" data-tip="${esc(label)}" aria-label="${esc(label)}" ${busy ? "disabled" : ""}>${icon("magic-wand", "sm")}</button>`
+    : `<button class="btn ${busy ? "busy" : ""}" data-act="fix" data-fid="${esc(f.fid)}" ${busy ? "disabled" : ""}>${icon("magic-wand", "sm")}${esc(label)}</button>`;
+}
+const PROMPT_CODE_CHARS = 300;  // enough of the flagged line to find it, short of a whole minified one
+function fixPrompt(f) {
+  const where = `${f.path}:${f.line}${f.end && f.end !== f.line ? "-" + f.end : ""}`;
+  return `Fix this finding from redline, a code review linter. Change only what the fix needs, keep the file's style, and do not commit.
+
+${where} [${f.rule}] ${f.r.title}
+Problem: ${f.msg}
+Why: ${f.r.why}
+Fix: ${f.r.fix}
+${f.text.trim() ? `Code: ${f.text.trim().slice(0, PROMPT_CODE_CHARS)}\n` : ""}${f.r.good ? `\nWhat good code looks like:\n${f.r.good}\n` : ""}`;
+}
+function redrawFix(fid) {
+  const f = DATA[S.id]?.findings.find((x) => x.fid === fid);
+  if (!f) return;
+  for (const b of document.querySelectorAll(`[data-act=fix][data-fid="${CSS.escape(fid)}"]`)) b.outerHTML = fixHTML(f, b.classList.contains("ibtn"));
+}
+async function fixFinding(fid) {
+  const it = editable(), f = DATA[S.id]?.findings.find((x) => x.fid === fid);
+  if (!it || !f || FIXING.has(fid)) return;
+  const ta = $("#modal .ed-text");
+  if (ta && ED.path === f.path && ta.value !== ED.saved) { toast("Save your edits first, so the agent works on them."); return; }
+  FIXING.add(fid); redrawFix(fid);
+  toast(`${M.host.agent} is fixing ${f.r.title}`);
+  try {
+    const r = await ask("fix", { repo: it.repo, prompt: fixPrompt(f) });
+    FIXED.push(`${f.r.title} in ${f.path.split("/").pop()}`);
+    // In the editor the new text shows in place; anywhere else the agent's account of what it did opens in a window.
+    if ($("#modal").open) { toast(`${M.host.agent} fixed ${f.r.title}`); reloadEditor(f.path); }
+    else fixedWindow(f, r);
+  } catch (err) { toast(err.message); }
+  FIXING.delete(fid); redrawFix(fid);
+}
+
+function fixedWindow(f, r) {
+  const m = showModal("fixed");
+  m.innerHTML = `<div class="modal-h">${icon("magic-wand")}<h2>${esc(r.agent)} fixed ${esc(f.r.title)}</h2><button class="ibtn" data-act="close" aria-label="Close">${icon("x")}</button></div>
+    <div class="modal-b"><p class="fx-where"><code>${esc(f.path)}</code></p><div class="fx-said">${r.said.trim().split(/\n{2,}/).map((p) => `<p>${md(p).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>`).join("")}</div></div>
+    <div class="modal-f"><span class="hint">The review redraws with the new code.</span><button class="btn" data-act="close">Done</button><button class="btn primary" data-act="commit">${icon("git-commit", "sm")}Commit</button></div>`;
+}
+
+/* Commit: the branch, every changed file with a box to leave it out, and a message. */
+const CM = { repo: null, st: null, pick: new Set(), msg: "" };
+const GIT_STATE = { M: "modified", A: "added", D: "deleted", R: "renamed", C: "copied", T: "modified", U: "conflict", "?": "new" };
+async function openCommit() {
+  const it = editable();
+  if (!it) return;
+  let st;
+  try { st = await ask("status", { repo: it.repo }); } catch (err) { toast(err.message); return; }
+  const fresh = CM.repo !== it.repo;
+  Object.assign(CM, { repo: it.repo, st, pick: new Set(st.files.map((f) => f.path)) });
+  if (fresh || !CM.msg) CM.msg = FIXED.length === 1 ? `Fix ${FIXED[0]}` : FIXED.length ? `Fix ${FIXED.length} redline findings\n\n${FIXED.map((x) => `- ${x}`).join("\n")}` : "";
+  showModal("commit");
+  renderCommit();
+  $("#modal .cm-msg")?.focus();
+}
+function renderCommit() {
+  const m = $("#modal"), st = CM.st, n = CM.pick.size, all = st.files.length;
+  const msg = m.querySelector(".cm-msg");
+  if (msg) CM.msg = msg.value;
+  const row = (f) => {
+    const parts = f.path.split("/"), name = parts.pop(), state = GIT_STATE[f.y !== " " ? f.y : f.x] || "changed";
+    return `<label class="cm-file"><input type="checkbox" data-act="cm-pick" data-path="${esc(f.path)}" ${CM.pick.has(f.path) ? "checked" : ""}>
+      <span class="path">${f.old ? esc(f.old) + " → " : ""}${parts.length ? esc(parts.join("/")) + "/" : ""}<b>${esc(name)}</b></span><span class="tag ${state}">${state}</span></label>`;
+  };
+  m.innerHTML = `<div class="modal-h">${icon("git-commit")}<h2>Commit to <code>${esc(st.branch || "detached HEAD")}</code></h2><button class="ibtn" data-act="close" aria-label="Close">${icon("x")}</button></div>
+    <div class="modal-b">
+      ${all ? `<div class="cm-files"><label class="cm-all"><input type="checkbox" data-act="cm-all" ${n === all ? "checked" : ""}>${all} changed ${all === 1 ? "file" : "files"}</label>${st.files.map(row).join("")}</div>
+      <textarea class="cm-msg" rows="4" placeholder="What this commit does" aria-label="Commit message" spellcheck="true"></textarea>`
+      : `<p class="cm-none">Nothing to commit. Every file matches the last commit.</p>`}
+      ${st.last ? `<p class="cm-last">Last commit <code>${esc(st.last.sha)}</code> ${esc(st.last.subject)}</p>` : ""}
+    </div>
+    <div class="modal-f"><span class="hint">${all ? "<kbd>⌘↵</kbd> commits" : ""}</span><button class="btn primary" data-act="cm-do" ${n ? "" : "disabled"}>${icon("git-commit", "sm")}Commit ${n} ${n === 1 ? "file" : "files"}</button></div>`;
+  const ta = m.querySelector(".cm-msg");
+  if (ta) ta.value = CM.msg;
+}
+async function doCommit() {
+  const ta = $("#modal .cm-msg"), btn = $("#modal [data-act=cm-do]");
+  if (!ta || !CM.pick.size) return;
+  if (!ta.value.trim()) { toast("Write a commit message first."); ta.focus(); return; }
+  const paths = CM.st.files.filter((f) => CM.pick.has(f.path)).flatMap((f) => (f.old ? [f.path, f.old] : [f.path]));
+  btn.disabled = true;
+  try {
+    const r = await ask("commit", { repo: CM.repo, paths, message: ta.value });
+    FIXED.length = 0; CM.msg = "";
+    closeModal();
+    toast(`Committed ${r.done}`);
+  } catch (err) { toast(err.message); btn.disabled = false; }
+}
+$("#modal").addEventListener("input", (e) => { if (e.target.matches(".ed-text")) { ED.warned = false; edGutter(); } });
+$("#modal").addEventListener("scroll", (e) => { if (e.target.matches(".ed-text")) $("#modal .ed-ln").scrollTop = e.target.scrollTop; }, true);
+$("#modal").addEventListener("keydown", (e) => {
+  if (e.metaKey && e.key === "s" && $("#modal .ed-text")) { e.preventDefault(); saveEditor(); }
+  else if (e.metaKey && e.key === "Enter" && $("#modal .cm-msg")) { e.preventDefault(); doCommit(); }
+  else if (e.key === "Tab" && !e.shiftKey && e.target.matches(".ed-text")) { e.preventDefault(); document.execCommand("insertText", false, ED.indent); }
+});
+
 /* The dialog leaves faster than it arrives. */
 function closeModal() {
   const m = $("#modal");
   if (!m.open) return;
-  if (calm()) { m.close(); return; }
+  // A closed dialog keeps nothing: the toast goes back to the page and the window it showed is gone.
+  const done = () => { m.close(); document.body.appendChild($("#toast")); m.innerHTML = ""; m.className = "modal"; };
+  if (calm()) { done(); return; }
   m.classList.add("closing");
-  setTimeout(() => { m.classList.remove("closing"); m.close(); }, 120);
+  setTimeout(done, 120);
 }
-$("#modal").addEventListener("cancel", (e) => { e.preventDefault(); closeModal(); });
+$("#modal").addEventListener("cancel", (e) => { e.preventDefault(); requestClose(); });
 
 /* Rail preview: what is under the pointer, by file and line, snapped to a flag within a few pixels. */
 let railRows = null;
@@ -1076,7 +1261,20 @@ document.addEventListener("click", async (e) => {
     case "unrepo": e.stopPropagation(); HOST?.postMessage({ type: "unrepo", repo: t.dataset.repo }); break;
     case "theme": toggleTheme(); break;
     case "skin": cycleSkin(); break;
-    case "close": closeModal(); break;
+    case "close": requestClose(); break;
+    case "ed-open": {
+      e.stopPropagation();
+      const f = DATA[S.id]?.findings.find((x) => x.fid === fidOf());
+      if (f) openEditor(f.file.idx, f.line, f.fid);
+      else openEditor(+t.dataset.f, DATA[S.id]?.findings.find((x) => x.file.idx === +t.dataset.f && shown(x))?.line || 1);
+      break;
+    }
+    case "ed-save": saveEditor(); break;
+    case "fix": fixFinding(t.dataset.fid || fidOf()); break;
+    case "commit": openCommit(); break;
+    case "cm-pick": if (t.checked) CM.pick.add(t.dataset.path); else CM.pick.delete(t.dataset.path); renderCommit(); break;
+    case "cm-all": CM.pick = new Set(t.checked ? CM.st.files.map((f) => f.path) : []); renderCommit(); break;
+    case "cm-do": doCommit(); break;
     case "xf": EXPORT.format = t.dataset.v; store.set("exportFormat", EXPORT.format); renderExport(); break;
     case "xs": EXPORT.scope = t.dataset.v; renderExport(); break;
     case "copy": {
@@ -1198,6 +1396,7 @@ document.addEventListener("keydown", (e) => {
   if (e.repeat && !"jknp".includes(k)) return;
   if (k === "z" && undoFn) { e.preventDefault(); $("#toast [data-act=undo]")?.click(); return; }
   if (k === "Escape" && dispOpen()) { toggleDisplay(false); return; }
+  if ($("#modal").open) return;
   if (k === "Escape") { if (S.dismissing) { const f = S.dismissing; S.dismissing = null; rerenderNote(f); } closeDrawers(); return; }
   const acts = {
     j: () => step(1), k: () => step(-1), n: () => moveChange(1), p: () => moveChange(-1),
@@ -1208,6 +1407,7 @@ document.addEventListener("keydown", (e) => {
     x: () => document.querySelector(".bar [data-act=review]")?.click(),
     d: () => { if (S.cur) { S.dismissing = S.cur; rerenderNote(S.cur); document.querySelector(".dismiss-form input")?.focus(); } },
     a: () => toggleDisplay(), e: openExport, r: () => { S.tab = S.tab === "rules" ? "changes" : "rules"; S.focusRule = null; render(); }, t: toggleTheme, s: cycleSkin, "?": keysHelp,
+    g: () => document.querySelector(".bar [data-act=commit]")?.click(),
   };
   if (acts[k]) { e.preventDefault(); acts[k](); }
 });
