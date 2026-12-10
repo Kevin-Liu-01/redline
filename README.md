@@ -1,10 +1,11 @@
 <p align="center">
-  <a href="https://redline.kevinliu.studio"><img src="docs/card-home.png" alt="redline: drop a diff, read the redline" width="820"></a>
+  <a href="https://redline.kevinliu.studio"><img src="docs/card-home.png" alt="redline, the superpowered diff viewer: a changed file with three antipatterns flagged in red, and a note on the empty catch" width="100%"></a>
 </p>
 
 <p align="center">
   <a href="https://redline.kevinliu.studio">Website</a> ·
   <a href="https://redline.kevinliu.studio/review?demo">Live demo</a> ·
+  <a href="https://github.com/Kevin-Liu-01/redline/releases/latest/download/Redline.dmg">Mac app</a> ·
   <a href="https://redline.kevinliu.studio/rules">Rules</a> ·
   <a href="https://redline.kevinliu.studio/docs">Docs</a> ·
   <a href="https://redline.kevinliu.studio/llms.txt">llms.txt</a>
@@ -36,7 +37,7 @@ Three ways to run it, one engine behind all of them:
 
 ## What it catches
 
-<p align="center"><img src="docs/card-rules.png" alt="148 rules across 11 categories" width="720"></p>
+<p align="center"><img src="docs/card-rules.png" alt="148 antipatterns across 11 categories" width="720"></p>
 
 | Category | Rules | For example |
 | --- | --: | --- |

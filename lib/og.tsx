@@ -43,28 +43,65 @@ const wordmark = (ink: string) => svgUri(`<svg xmlns="http://www.w3.org/2000/svg
 export const SEV_WORD: Record<string, string> = { high: "likely bug", medium: "worth fixing", low: "smell" };
 
 /** The tilted ink caption tab the site uses to label a panel. */
-export function Caption({ children, red = false, icon }: { children: React.ReactNode; red?: boolean; icon?: string }) {
+export function Caption({ children, red = false, icon, size = 22 }: { children: React.ReactNode; red?: boolean; icon?: string; size?: number }) {
   return (
-    <div style={{ display: "flex", alignSelf: "flex-start", alignItems: "center", gap: 12, padding: icon ? "8px 18px 8px 12px" : "10px 18px", background: red ? RED : INK, color: red ? "#fff" : SHEET, transform: "rotate(-1.5deg)", fontFamily: "Katagami Mono", fontSize: 22, letterSpacing: 1.5, textTransform: "uppercase" }}>
-      {icon ? <img src={iconUri(icon)} width={34} height={34} style={{ filter: "none" }} /> : null}
+    <div style={{ display: "flex", alignSelf: "flex-start", alignItems: "center", gap: 12, padding: icon ? "8px 18px 8px 12px" : "9px 16px", background: red ? RED : INK, color: red ? "#fff" : SHEET, transform: "rotate(-1.5deg)", fontFamily: "Katagami Mono", fontSize: size, letterSpacing: 1.5, textTransform: "uppercase" }}>
+      {icon ? <img src={iconUri(icon)} width={34} height={34} /> : null}
       {children}
     </div>
   );
 }
 
-/** A card: dotted paper, the brand on top, the site's address at the foot, and the page's own content between. */
+/** Dotted print screen, as the site's paper and halftone shading. */
+const dots = (color: string, step = 16, r = 1.6) => ({
+  backgroundImage: `radial-gradient(circle at ${step / 2}px ${step / 2}px, ${color} ${r}px, rgba(0,0,0,0) ${r + 0.5}px)`,
+  backgroundSize: `${step}px ${step}px`,
+  backgroundRepeat: "repeat" as const,
+});
+export const PAPER_DOTS = dots("rgba(22,21,20,.18)");
+export const RED_DOTS = dots("rgba(227,56,31,.55)", 9, 2.2);
+
+/** An inked comic panel: a flat sheet with a heavy border and a hard offset shadow, set a little off square. */
+export function Panel({ children, tilt = 0, dark = false, style }: { children: React.ReactNode; tilt?: number; dark?: boolean; style?: React.CSSProperties }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", background: dark ? INK : SHEET, color: dark ? SHEET : INK, border: `4px solid ${INK}`, boxShadow: `9px 9px 0 ${INK}`, transform: tilt ? `rotate(${tilt}deg)` : undefined, ...style }}>
+      {children}
+    </div>
+  );
+}
+
+/** A starburst sticker with its text, for one number worth shouting. */
+export function Burst({ big, small, size = 200, style }: { big: string; small: string; size?: number; style?: React.CSSProperties }) {
+  const pts = Array.from({ length: 28 }, (_, i) => {
+    const a = (i / 28) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 0.78 : 1;
+    return `${(50 + 48 * r * Math.cos(a)).toFixed(1)},${(50 + 48 * r * Math.sin(a)).toFixed(1)}`;
+  }).join(" ");
+  const star = (fill: string, dx = 0) => svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 108 108"><polygon points="${pts}" transform="translate(${dx} ${dx})" fill="${fill}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/></svg>`);
+  return (
+    <div style={{ display: "flex", position: "absolute", width: size, height: size, alignItems: "center", justifyContent: "center", transform: "rotate(-9deg)", ...style }}>
+      <img src={star(INK, 4)} width={size} height={size} style={{ position: "absolute", left: 0, top: 0 }} />
+      <img src={star(RED)} width={size} height={size} style={{ position: "absolute", left: 0, top: 0 }} />
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", color: "#fff", marginTop: -4 }}>
+        <span style={{ ...DISPLAY, fontSize: size * 0.3, lineHeight: 1 }}>{big}</span>
+        <span style={{ fontFamily: "Katagami Mono", fontSize: size * 0.068, letterSpacing: 1, textTransform: "uppercase", marginTop: 4 }}>{small}</span>
+      </div>
+    </div>
+  );
+}
+
+/** A card: dotted paper, the brand on top, the site's address in an ink tab at the foot, and the page's own content between. */
 export function card(content: React.ReactNode, foot?: string) {
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", padding: "44px 56px 40px", background: PAPER, backgroundImage: "radial-gradient(circle at 8px 8px, rgba(22,21,20,.2) 1.5px, rgba(22,21,20,0) 2px)", backgroundSize: "16px 16px", backgroundRepeat: "repeat", fontFamily: "Katagami Sans", color: INK }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <img src={MARK} width={66} height={48} />
-          <img src={wordmark(INK)} width={165} height={46} />
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", padding: "38px 52px 34px", background: PAPER, ...PAPER_DOTS, fontFamily: "Katagami Sans", color: INK }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <img src={MARK} width={61} height={44} />
+          <img src={wordmark(INK)} width={154} height={43} />
         </div>
         <div style={{ display: "flex", flex: 1, minHeight: 0 }}>{content}</div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: "Katagami Mono", fontSize: 22, color: MUTED }}>
-          <span>{foot ?? "Open source · MIT"}</span>
-          <span>{SITE.replace(/^https?:\/\//, "")}</span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: "Katagami Mono", fontSize: 21 }}>
+          <span style={{ color: MUTED }}>{foot ?? "Open source · Web, CLI, Mac"}</span>
+          <span style={{ display: "flex", padding: "6px 14px", background: INK, color: SHEET, transform: "rotate(-1deg)" }}>{SITE.replace(/^https?:\/\//, "")}</span>
         </div>
       </div>
     ),
