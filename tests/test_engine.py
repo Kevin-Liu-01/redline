@@ -112,6 +112,19 @@ def test_assertions_removed():
     assert "assertions-removed" in ids(analyze([ctx], RULES)["src/x.test.ts"])
 
 
+SCHEMA = 'SCHEMA = """\nCREATE TABLE IF NOT EXISTS accounts (\n    id TEXT PRIMARY KEY,\n    name TEXT NOT NULL,\n    plan TEXT\n);\n"""\n'
+
+
+def test_column_without_migration():
+    edit = dict(added={4, 5}, deleted=["    name TEXT NOT NULL"])  # plan appended; name only gained a comma
+    found = analyze([FileContext("src/db.py", SCHEMA, **edit)], RULES)["src/db.py"]
+    assert [(f.rule, f.line) for f in found if f.rule == "column-without-migration"] == [("column-without-migration", 5)]
+    migration = FileContext("migrations/0002.sql", "ALTER TABLE accounts ADD COLUMN plan TEXT;\n", added={1})
+    new_table = FileContext("src/db.py", SCHEMA, added=set(range(1, 9)))
+    for files in ([FileContext("src/db.py", SCHEMA, **edit), migration], [new_table]):
+        assert not any(f.rule == "column-without-migration" for fs in analyze(files, RULES).values() for f in fs)
+
+
 def test_config_words_custom_rules_disable_and_severity(tmp_path):
     plugin = tmp_path / "team_rules.py"
     plugin.write_text(
