@@ -75,7 +75,7 @@ body { background: var(--base); }
 .top { border-bottom: 0; background: color-mix(in srgb, var(--bg) 92%, transparent); }
 .hero { position: relative; min-height: calc(100svh - 60px); display: grid; place-items: center; text-align: center; padding: 40px var(--gutter) 64px; }
 .hero-in { position: relative; z-index: 1; width: 100%; }
-.giant { margin: 0; font-size: clamp(38px, 11.2vw, 172px); line-height: .9; font-weight: 560; letter-spacing: -.05em; }
+.giant { margin: 0; font-family: var(--font-display), var(--font-sans), sans-serif; font-size: clamp(36px, 11vw, 156px); line-height: .94; font-weight: 400; letter-spacing: -.01em; }
 .giant .line { display: block; }
 .giant em { font-style: normal; color: var(--red); white-space: nowrap; }
 .win { position: relative; display: inline-block; outline: none; cursor: zoom-in; --pad: clamp(6px, .06em, 12px); --arm: clamp(12px, .13em, 22px); --wt: clamp(2px, .018em, 3.5px); }
@@ -222,7 +222,7 @@ em .win .glyph { -webkit-text-stroke-color: color-mix(in srgb, var(--red) 45%, t
 .facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 22px 0 0; color: var(--ink-2); font-size: 15px; }
 .facts b { color: var(--ink); font-size: 22px; font-weight: 680; margin-right: 4px; }
 .facts b.red { color: var(--red); }
-.iso-label { font-family: var(--font-sans), sans-serif; font-weight: 600; stroke: none; }
+.iso-label { font-family: var(--font-display), var(--font-sans), sans-serif; font-weight: 400; stroke: none; }
 .pair-iso { display: block; width: 100%; height: 150px; margin-bottom: 8px; }
 .cat-iso { width: 92px; height: 44px; flex: none; }
 .cat h2 { align-items: center; gap: 12px; }
@@ -292,7 +292,7 @@ a.chip-static:hover { background: var(--red); color: #fff; border-color: var(--r
 /* Inner pages: the hero's language at reading size */
 .page-head { text-align: center; padding: clamp(48px, 9vh, 96px) var(--gutter) 28px; }
 .giant.sm { font-size: clamp(64px, 12vw, 168px); }
-.giant.md { font-size: clamp(38px, 6.4vw, 92px); line-height: .98; letter-spacing: -.04em; max-width: 15ch; margin: 0 auto; }
+.giant.md { font-size: clamp(36px, 5.6vw, 80px); line-height: 1.04; letter-spacing: 0; max-width: 17ch; margin: 0 auto; }
 .page-count { margin: 10px 0 0; font-size: 15px; color: var(--ink-3); }
 .page-head .meta-row { justify-content: center; margin: 0 0 18px; }
 .page-head .lead.center { margin: 18px auto 0; text-align: center; }
@@ -468,9 +468,7 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 }
 
 /* The home page sets lighter than the inner pages: the giant line, the layer labels and the tiles. */
-.hero .giant { font-weight: 420; letter-spacing: -.045em; }
 .hero .pill-go { font-weight: 520; }
-.p-layers .iso-label { font-weight: 460; }
 
 /* Inner pages */
 .page-head { padding-top: clamp(36px, 7vh, 72px); }

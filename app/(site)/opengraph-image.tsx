@@ -1,5 +1,5 @@
 import { RULES } from "@/lib/data";
-import { INK, MUTED, OG_SIZE, RED, SHEET, card } from "@/lib/og";
+import { DISPLAY, INK, MUTED, OG_SIZE, RED, SHEET, card } from "@/lib/og";
 
 export const alt = "redline: drop a diff, read the redline. A flagged line of code with redline's comment under it.";
 export const size = OG_SIZE;
@@ -9,10 +9,10 @@ export const contentType = "image/png";
 export default function Image() {
   return card(
     <div style={{ display: "flex", width: "100%", alignItems: "center", gap: 40 }}>
-      <div style={{ display: "flex", flexDirection: "column", fontSize: 84, fontWeight: 600, lineHeight: 0.98, letterSpacing: -3 }}>
+      <div style={{ display: "flex", flexDirection: "column", ...DISPLAY, fontSize: 80, lineHeight: 1.02 }}>
         <span>Drop a diff.</span>
         <span style={{ display: "flex" }}>Read the&nbsp;<span style={{ color: RED }}>redline.</span></span>
-        <span style={{ marginTop: 26, fontSize: 30, fontWeight: 400, letterSpacing: 0, lineHeight: 1.35, color: MUTED, maxWidth: 540 }}>
+        <span style={{ marginTop: 26, fontFamily: "Katagami Sans", fontSize: 30, fontWeight: 400, lineHeight: 1.35, color: MUTED, maxWidth: 540 }}>
           Every changed file in full, and {RULES.length} kinds of problems written as comments that say why.
         </span>
       </div>

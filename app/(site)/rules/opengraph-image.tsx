@@ -1,5 +1,5 @@
 import { CATEGORIES, RULES } from "@/lib/data";
-import { INK, MUTED, OG_SIZE, RED, SHEET, card, iconUri } from "@/lib/og";
+import { DISPLAY, INK, MUTED, OG_SIZE, RED, SHEET, card, iconUri } from "@/lib/og";
 
 export const alt = `All ${RULES.length} redline rules, by category.`;
 export const size = OG_SIZE;
@@ -11,8 +11,8 @@ export default function Image() {
   return card(
     <div style={{ display: "flex", width: "100%", alignItems: "center", gap: 56 }}>
       <div style={{ display: "flex", flexDirection: "column", flex: "none", width: 330 }}>
-        <span style={{ fontSize: 190, fontWeight: 600, lineHeight: 0.9, letterSpacing: -8, color: RED }}>{RULES.length}</span>
-        <span style={{ fontSize: 56, fontWeight: 600, letterSpacing: -2, marginTop: 6 }}>rules</span>
+        <span style={{ ...DISPLAY, fontSize: 190, lineHeight: 0.9, color: RED }}>{RULES.length}</span>
+        <span style={{ ...DISPLAY, fontSize: 60, marginTop: 10 }}>rules</span>
         <span style={{ fontSize: 26, color: MUTED, marginTop: 14, lineHeight: 1.35 }}>for AI-written code and classic smells</span>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, flex: 1 }}>

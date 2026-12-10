@@ -4,7 +4,7 @@ import "../globals.css";
 import { LogoMark, Wordmark } from "@/components/logo";
 import { REPO, RULES, SITE } from "@/lib/data";
 import { DESCRIPTION, KEVIN, KEYWORDS, NAME, TAGLINE, ld, pageMeta } from "@/lib/meta";
-import { mono, sans } from "@/lib/fonts";
+import { display, mono, sans } from "@/lib/fonts";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { SiteFoot } from "./site-foot";
 import { SiteNav } from "./site-nav";
@@ -37,7 +37,7 @@ const SITE_LD = { "@context": "https://schema.org", "@type": "WebSite", "@id": `
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${mono.variable} ${display.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={ld(SITE_LD)} />

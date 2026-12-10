@@ -174,7 +174,7 @@ pnpm dev
 
 After changing rules, run `python scripts/sync_web.py`; tests fail when the web data is stale.
 
-The fonts are subset from Katagami with `scripts/subset_fonts.py` (and cut for the social cards with `scripts/og_fonts.py`). The interface icons are built from Phosphor with `scripts/build_icons.py`; the comic category icons are drawn by `scripts/comic_icons.py`. All outputs are committed.
+The fonts are subset from Katagami with `scripts/subset_fonts.py` (and cut for the social cards with `scripts/og_fonts.py`). Redline Display, the face the titles and the wordmark are set in, is drawn by `scripts/display_font.py`. The interface icons are built from Phosphor with `scripts/build_icons.py`; the comic category icons are drawn by `scripts/comic_icons.py`. All outputs are committed.
 
 ## Credits
 

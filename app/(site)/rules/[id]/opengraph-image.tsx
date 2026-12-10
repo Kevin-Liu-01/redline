@@ -1,5 +1,5 @@
 import { CATEGORIES, RULES, RULE_BY_ID } from "@/lib/data";
-import { Caption, INK, MUTED, OG_SIZE, RED, SEV_WORD, SHEET, card } from "@/lib/og";
+import { Caption, DISPLAY, INK, MUTED, OG_SIZE, RED, SEV_WORD, SHEET, card } from "@/lib/og";
 
 export const alt = "A redline rule: what it flags and why.";
 export const size = OG_SIZE;
@@ -24,7 +24,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         <Caption icon={r.category}>{CATEGORIES[r.category]}</Caption>
         <Caption red>{SEV_WORD[r.severity]}</Caption>
       </div>
-      <span style={{ fontSize: size, fontWeight: 600, letterSpacing: -2.5, lineHeight: 1.02, maxWidth: 1060 }}>{r.title}</span>
+      <span style={{ ...DISPLAY, fontSize: size, lineHeight: 1.06, maxWidth: 1060 }}>{r.title}</span>
       <span style={{ fontSize: 28, lineHeight: 1.38, color: MUTED, maxWidth: 1040 }}>{clip(plain(r.why), 190)}</span>
       <div style={{ display: "flex", flexDirection: "column", background: INK, padding: "14px 22px", fontFamily: "Katagami Mono", fontSize: 22, color: SHEET, transform: "rotate(-0.6deg)", maxWidth: 1060 }}>
         {bad.map((l, i) => (
