@@ -15,10 +15,16 @@ export function Intake() {
   const [status, setStatus] = useState<{ msg: string; err?: boolean } | null>(null);
   const [over, setOver] = useState(false);
   const [token, setToken] = useState("");
+  // The token field shows once GitHub asks for one (a private repository or a rate limit), or when one is already saved.
+  const [askToken, setAskToken] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try { setToken(sessionStorage.getItem("rl:gh") ?? ""); } catch { /* private mode */ }
+    try {
+      const saved = sessionStorage.getItem("rl:gh") ?? "";
+      setToken(saved);
+      if (saved) setAskToken(true);
+    } catch { /* private mode */ }
   }, []);
 
   const review = useCallback(async (changes: ChangeInput[]) => {
@@ -51,7 +57,9 @@ export function Intake() {
       if (!changes.length) throw new Error("Drop a .diff, or paste a diff or a pull request link.");
       await review(changes);
     } catch (e) {
-      setStatus({ msg: e instanceof Error ? e.message : String(e), err: true });
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/token/i.test(msg)) setAskToken(true);
+      setStatus({ msg, err: true });
       setBusy(false);
     }
   }, [busy, review, token]);
@@ -79,6 +87,10 @@ export function Intake() {
   return (
     <section className={`drop${over ? " over" : ""}`} aria-label="Start a review">
       <div className="pill">
+        <button className="pill-attach" disabled={busy} onClick={() => fileRef.current?.click()} title="Attach .diff or .patch files" aria-label="Attach .diff or .patch files">
+          <Icon name="c-files" className="cicon" />
+        </button>
+        <input ref={fileRef} type="file" accept=".diff,.patch,.txt,text/plain" multiple hidden onChange={(e) => run({ files: [...(e.target.files ?? [])] })} />
         <textarea
           className="pill-input"
           rows={text.includes("\n") ? 6 : 1}
@@ -93,12 +105,14 @@ export function Intake() {
           {busy ? "Reading" : "Review"}
         </button>
       </div>
-      <div className="drop-meta">
-        <button className="meta-link" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="c-files" className="cicon" />Files</button>
-        <input ref={fileRef} type="file" accept=".diff,.patch,.txt,text/plain" multiple hidden onChange={(e) => run({ files: [...(e.target.files ?? [])] })} />
-        <a className="meta-link" href="/review?demo"><Icon name="c-eye" className="cicon" />Demo</a>
-        <details className="token">
-          <summary className="meta-link"><Icon name="c-key" className="cicon" />Token</summary>
+      {busy && status && !status.err ? (
+        <div className="status"><Loader label={status.msg} small /></div>
+      ) : (
+        <div className={`status${status?.err ? " err" : ""}`} role={status?.err ? "alert" : "status"}>{status?.msg ?? ""}</div>
+      )}
+      {askToken && (
+        <label className="token-row">
+          <Icon name="c-key" className="cicon" />
           <input
             className="field mono"
             type="password"
@@ -106,14 +120,10 @@ export function Intake() {
             placeholder="GitHub token"
             value={token}
             onChange={(e) => { setToken(e.target.value); try { sessionStorage.setItem("rl:gh", e.target.value); } catch { /* private mode */ } }}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); run({ text }); } }}
             aria-label="GitHub token"
           />
-        </details>
-      </div>
-      {busy && status && !status.err ? (
-        <div className="status"><Loader label={status.msg} small /></div>
-      ) : (
-        <div className={`status${status?.err ? " err" : ""}`} role={status?.err ? "alert" : "status"}>{status?.msg ?? ""}</div>
+        </label>
       )}
     </section>
   );

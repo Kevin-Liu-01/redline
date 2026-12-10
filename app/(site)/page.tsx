@@ -23,6 +23,13 @@ const ROWS = hero.lines.slice(0, 16).map((raw, i) => ({
   kind: flagLines.has(i + 1) ? ("flag" as const) : added.has(i + 1) ? ("add" as const) : ("ctx" as const),
 }));
 
+/* How redline differs from a linter or a review bot, under the hero's statement of what it does. */
+const ONE_DIFF = [
+  ["Only what you changed", "It flags what the change adds. Problems already in the file wait in their own list."],
+  ["The same answer every time", "Rules are code with tests and cited sources. No model guesses, so a rerun never changes its mind."],
+  ["Your pull request stays yours", "redline posts and commits nothing. Read the review, export it, or hand the list to your agent."],
+] as const;
+
 const WAYS = [
   { href: "/rules", icon: "c-rules", label: "Rules" },
   { href: "/docs#cli", icon: "c-cli", label: "CLI" },
@@ -84,6 +91,21 @@ export default async function Home() {
       </section>
 
       <div className="wrap comic-page">
+        <section className="panel-c shade p-one" aria-labelledby="one-job">
+          <span className="caption-c">What it does</span>
+          <div className="one-say">
+            <h2 id="one-job">One job: <em>code review</em>.</h2>
+            <p>
+              redline reads a change as whole files, marks the exact characters a rule caught, and writes each mark as a comment: what is wrong, why it
+              matters, what to write instead. Its {RULES.length} rules come from what people catch in AI-written code, like swallowed errors, <code>as any</code>,
+              comments that narrate the edit and tests that mock what they test.
+            </p>
+          </div>
+          <ol className="one-diff">
+            {ONE_DIFF.map(([title, body]) => <li key={title}><b>{title}</b>{body}</li>)}
+          </ol>
+        </section>
+
         <section className="panel-c p-proof" aria-label={`${hero.path} printed as a city of characters, with what redline flagged in red`}>
           <ProofScene />
           <span className="caption-c">{hero.path.split("/").pop()}, printed</span>
