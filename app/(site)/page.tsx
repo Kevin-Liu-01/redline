@@ -6,7 +6,7 @@ import { Win } from "@/components/page-head";
 import { CATEGORIES, REPO, RULES, RULE_BY_ID } from "@/lib/data";
 import { exploded } from "@/lib/iso";
 import { Intake } from "./intake";
-import { GetStarted } from "./get-started";
+import { GetStarted, MAC_DOWNLOAD } from "./get-started";
 import { ProofScene } from "./proof-scene";
 import { DiffAreas, DiffShowcase } from "./diff-areas";
 import { heroDiffs } from "@/lib/hero-diffs";
@@ -99,7 +99,7 @@ const WAYS = [
   { href: "/docs#api", icon: "c-api", label: "API" },
   { href: "/docs#agents", icon: "c-agents", label: "Agents" },
   { href: `${REPO}/fork`, icon: "c-fork", label: "Fork" },
-  { href: `${REPO}/archive/refs/heads/main.zip`, icon: "c-download", label: "Download" },
+  { href: MAC_DOWNLOAD, icon: "c-mac", label: "Mac app" },
 ];
 
 /* What the rules catch, by category, largest first; each bar split by severity so the share of likely bugs shows at a glance. */

@@ -167,11 +167,8 @@ em .win .glyph { -webkit-text-stroke-color: color-mix(in srgb, var(--red) 45%, t
 .get-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .get .btn { height: 42px; padding: 0 18px; font-size: 14.5px; }
 .get .cicon { width: 22px; height: 22px; }
+.get .apple { width: 15px; height: 15px; fill: currentColor; margin-top: -2px; }
 .agent-start .icon { width: 17px; height: 17px; }
-/* The Mac button is ink on a light page and paper on a dark one, so its comic icon takes the other ground's colours. */
-.btn.primary .cicon { --ci-k: #efe9dc; --ci-p: #2a2825; --ci-sh: #050505; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary .cicon { --ci-k: #161514; --ci-p: #fbfaf6; --ci-sh: #161514; } }
-:root[data-theme="dark"] .btn.primary .cicon { --ci-k: #161514; --ci-p: #fbfaf6; --ci-sh: #161514; }
 .tt-go .cicon { width: 21px; height: 21px; }
 .foot-agent { margin-top: 10px; }
 .mac-req { font-size: 12.5px; color: var(--ink-3); }
@@ -361,13 +358,17 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .wm-dot { transform-box: fill-box; transform-origin: 50% 50%; transform: rotate(-12deg); transition: transform 260ms var(--ease); }
 .mark:hover .wm-dot { transform: rotate(-28deg) translateY(-1.5px); }
 
-/* Header tabs share one sheet cut off square. A chip slides under the tab the pointer is on; the page you are on prints in ink. */
+/* Header tabs are cut out one by one, like small comic panels; each panel's edges slant its own way. */
 .tabs-top { display: flex; align-items: center; gap: 8px; }
-.tt-strip { position: relative; display: flex; align-items: center; padding: 3px; background: var(--sheet); clip-path: polygon(0 3px, 100% 0, 100% 100%, 0 100%); }
-.tt-hl { position: absolute; left: 0; top: 3px; bottom: 3px; background: var(--chip); opacity: 0; pointer-events: none;
-  transition: transform 300ms var(--out, cubic-bezier(.22, 1, .36, 1)), width 300ms var(--out, cubic-bezier(.22, 1, .36, 1)), opacity 160ms var(--ease); }
+.tt-strip { display: flex; align-items: center; gap: 5px; }
+.tt-strip > .tt { height: 36px; background: var(--sheet); }
+.tt-strip > .tt:hover { background: var(--chip); }
+.tt-strip > .tt:nth-child(4n+1) { clip-path: polygon(0 3px, 100% 0, calc(100% - 2px) 100%, 0 100%); }
+.tt-strip > .tt:nth-child(4n+2) { clip-path: polygon(2px 0, 100% 2px, 100% 100%, 0 calc(100% - 3px)); }
+.tt-strip > .tt:nth-child(4n+3) { clip-path: polygon(0 0, calc(100% - 2px) 3px, 100% 100%, 2px 100%); }
+.tt-strip > .tt:nth-child(4n) { clip-path: polygon(0 2px, 100% 0, 100% calc(100% - 2px), 3px 100%); }
 .tt { position: relative; height: 34px; display: inline-flex; align-items: center; gap: 7px; padding: 0 13px; border: 0; background: none; color: var(--ink); font: 500 14px var(--font-sans), sans-serif; text-decoration: none; cursor: pointer; transition: background var(--fast), color var(--fast); }
-.tt[aria-current="page"] { background: var(--cap); color: var(--cap-ink); }
+.tt[aria-current="page"], .tt-strip > .tt[aria-current="page"] { background: var(--cap); color: var(--cap-ink); }
 .tt-n { font: 500 11.5px var(--font-mono), monospace; padding: 2px 5px; background: var(--chip); color: var(--ink-2); }
 .tt[aria-current="page"] .tt-n { background: var(--red); color: #fff; }
 .tt-sq { width: 34px; padding: 0; justify-content: center; }
