@@ -169,6 +169,8 @@ em .win .glyph { -webkit-text-stroke-color: color-mix(in srgb, var(--red) 45%, t
 .get .cicon { width: 22px; height: 22px; }
 .get .apple { width: 15px; height: 15px; fill: currentColor; margin-top: -2px; }
 .agent-start .icon { width: 17px; height: 17px; }
+.agent-start .as-copy { width: 15px; height: 15px; margin-left: 2px; opacity: .55; transition: opacity var(--fast); }
+.agent-start:hover .as-copy { opacity: .9; }
 .tt-go .cicon { width: 21px; height: 21px; }
 .foot-agent { margin-top: 10px; }
 .mac-req { font-size: 12.5px; color: var(--ink-3); }

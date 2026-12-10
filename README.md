@@ -42,7 +42,12 @@ Three ways to run it, one engine behind all of them:
 
 ## What it catches
 
-<p align="center"><img src="docs/card-rules.png" alt="148 antipatterns across 11 categories" width="720"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/card-rules-dark.png">
+    <img src="docs/card-rules.png" alt="148 antipatterns across 11 categories" width="720">
+  </picture>
+</p>
 
 | Category | Rules | For example |
 | --- | --: | --- |

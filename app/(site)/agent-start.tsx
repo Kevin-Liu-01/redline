@@ -23,6 +23,7 @@ export function AgentStart({ prompt, className = "btn" }: { prompt: string; clas
     <button className={`${className} agent-start`} onClick={copy} title="Copies a setup prompt for Claude Code, Codex, Cursor or any coding agent">
       <Icon name={done ? "check" : "c-agents"} className={done ? "icon" : "cicon"} />
       {done ? "Copied. Paste it into your agent" : "Setup for Agents"}
+      {done ? null : <Icon name="copy" className="icon as-copy" />}
     </button>
   );
 }

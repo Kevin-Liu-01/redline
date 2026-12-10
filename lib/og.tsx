@@ -43,9 +43,9 @@ const wordmark = (ink: string) => svgUri(`<svg xmlns="http://www.w3.org/2000/svg
 export const SEV_WORD: Record<string, string> = { high: "likely bug", medium: "worth fixing", low: "smell" };
 
 /** The tilted ink caption tab the site uses to label a panel. */
-export function Caption({ children, red = false, icon, size = 22 }: { children: React.ReactNode; red?: boolean; icon?: string; size?: number }) {
+export function Caption({ children, red = false, icon, size = 22, t = LIGHT }: { children: React.ReactNode; red?: boolean; icon?: string; size?: number; t?: Palette }) {
   return (
-    <div style={{ display: "flex", alignSelf: "flex-start", alignItems: "center", gap: 12, padding: icon ? "8px 18px 8px 12px" : "9px 16px", background: red ? RED : INK, color: red ? "#fff" : SHEET, transform: "rotate(-1.5deg)", fontFamily: "Katagami Mono", fontSize: size, letterSpacing: 1.5, textTransform: "uppercase" }}>
+    <div style={{ display: "flex", alignSelf: "flex-start", alignItems: "center", gap: 12, padding: icon ? "8px 18px 8px 12px" : "9px 16px", background: red ? RED : t.line, color: red ? "#fff" : t.paper, transform: "rotate(-1.5deg)", fontFamily: "Katagami Mono", fontSize: size, letterSpacing: 1.5, textTransform: "uppercase" }}>
       {icon ? <img src={iconUri(icon)} width={34} height={34} /> : null}
       {children}
     </div>
