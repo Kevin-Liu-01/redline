@@ -6,6 +6,7 @@ import { Win } from "@/components/page-head";
 import { CATEGORIES, REPO, RULES, RULE_BY_ID } from "@/lib/data";
 import { exploded } from "@/lib/iso";
 import { Intake } from "./intake";
+import { MacDownload } from "./mac-download";
 import { ProofScene } from "./proof-scene";
 import { DiffAreas, DiffShowcase } from "./diff-areas";
 import { heroDiffs } from "@/lib/hero-diffs";
@@ -78,6 +79,7 @@ export default async function Home() {
             <span className="line">Re<Win i={2} at="52% 58%">a</Win>d the <em>red<Win i={3} at="62% 52%">l</Win>ine</em>.</span>
           </h1>
           <Intake />
+          <MacDownload />
         </div>
       </section>
 

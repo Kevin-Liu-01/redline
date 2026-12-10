@@ -103,6 +103,8 @@ open -a "$PWD/mac/build/Redline.app" ~/code/my-app   # add a repository from a t
 
 It needs macOS 14, Python 3.11 or newer, and for pull requests the GitHub CLI signed in (`gh auth login`).
 
+The site's download button points at `Redline.zip` on the latest GitHub release; `mac/build.sh --zip` builds it for Apple silicon and Intel. The app is signed ad hoc, not notarized, so the first launch of a downloaded copy needs System Settings › Privacy & Security › Open Anyway.
+
 ## Reading the site
 
 - **Changes** lists each group with its flag count and a reviewed check. Opening a change shows its files, with a bar for how dense the flags are in each.

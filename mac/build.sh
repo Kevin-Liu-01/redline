@@ -1,14 +1,26 @@
 #!/bin/zsh
 # Builds Redline.app into mac/build: the Swift app, the Python engine and the web viewer it hosts.
-# Usage: mac/build.sh [--debug]
+# Usage: mac/build.sh [--debug] [--zip]
+#   --debug  a debug build for this Mac only
+#   --zip    also write mac/build/Redline.zip, the file the site's download button points at (attach it to a GitHub release)
 set -euo pipefail
 here=${0:A:h}
 src=${here:h}/src/redline
 config=release
-[[ ${1:-} == --debug ]] && config=debug
+zip=false
+for a in "$@"; do
+  case $a in
+    --debug) config=debug ;;
+    --zip) zip=true ;;
+    *) echo "unknown option $a" >&2; exit 2 ;;
+  esac
+done
 
-swift build -c $config --package-path $here
-bin=$(swift build -c $config --package-path $here --show-bin-path)/Redline
+# Release builds run on Apple silicon and Intel.
+arch=()
+[[ $config == release ]] && arch=(--arch arm64 --arch x86_64)
+swift build -c $config ${arch[@]} --package-path $here
+bin=$(swift build -c $config ${arch[@]} --package-path $here --show-bin-path)/Redline
 
 app=$here/build/Redline.app
 rm -rf $app
@@ -32,3 +44,9 @@ cp $here/build/AppIcon.icns $app/Contents/Resources/AppIcon.icns
 
 codesign --force --deep --sign - $app >/dev/null
 echo "built $app"
+
+if $zip; then
+  rm -f $here/build/Redline.zip
+  ditto -c -k --keepParent $app $here/build/Redline.zip
+  echo "zipped $here/build/Redline.zip ($(du -h $here/build/Redline.zip | cut -f1))"
+fi
