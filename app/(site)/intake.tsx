@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
+import { Loader } from "@/components/loader";
 import { type ChangeInput, fetchPullRequest, pullRequestUrls } from "@/lib/github";
 import { saveReview } from "@/lib/store";
 
@@ -109,7 +110,11 @@ export function Intake() {
           />
         </details>
       </div>
-      <div className={`status${status?.err ? " err" : ""}`} role={status?.err ? "alert" : "status"}>{status?.msg ?? ""}</div>
+      {busy && status && !status.err ? (
+        <div className="status"><Loader label={status.msg} small /></div>
+      ) : (
+        <div className={`status${status?.err ? " err" : ""}`} role={status?.err ? "alert" : "status"}>{status?.msg ?? ""}</div>
+      )}
     </section>
   );
 }

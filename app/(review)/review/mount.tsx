@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Loader } from "@/components/loader";
 import { loadReview } from "@/lib/store";
 
 type Review = { manifest: unknown; details: unknown[] };
@@ -11,6 +12,7 @@ declare global {
 /** Hands the review to the shared viewer script, which builds its own interface in this document. */
 export function Mount() {
   const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(true);
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -29,11 +31,12 @@ export function Mount() {
       window.REDLINE_ICONS = icons.replace("<svg ", '<svg style="display:none" aria-hidden="true" ');
       const s = document.createElement("script");
       s.src = "/viewer/app.js";
+      s.onload = () => setOpening(false);
       document.body.appendChild(s);
     })().catch((e) => setError(e instanceof Error ? e.message : String(e)));
     return () => { cancelled = true; };
   }, []);
-  if (!error) return null;
+  if (!error) return opening ? <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center" }}><Loader label="Opening the review" /></div> : null;
   return (
     <div style={{ padding: 48, fontFamily: "system-ui", maxWidth: 560 }}>
       <p>{error}</p>

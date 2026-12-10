@@ -1,6 +1,6 @@
 import AppKit
 
-/// Where "Open in editor" sends a file. Auto picks the first editor with a command line tool installed.
+/// Where "Open in editor" sends a file. Automatic picks the first of Cursor, VS Code and Zed that is installed.
 enum Editor: String, CaseIterable, Identifiable {
     case auto, cursor, vscode, zed, xcode, finder
     var id: String { rawValue }
@@ -12,36 +12,51 @@ enum Editor: String, CaseIterable, Identifiable {
         case .vscode: return "Visual Studio Code"
         case .zed: return "Zed"
         case .xcode: return "Xcode"
-        case .finder: return "Default app"
+        case .finder: return "Default App"
         }
     }
 
-    static var current: Editor { Editor(rawValue: UserDefaults.standard.string(forKey: "editor") ?? "") ?? .auto }
-
-    private var command: String? {
+    private var bundleID: String? {
         switch self {
-        case .cursor: return "cursor"
-        case .vscode: return "code"
-        case .zed: return "zed"
-        case .xcode: return "xed"
+        case .cursor: return "com.todesktop.230313mzl4w4u92"
+        case .vscode: return "com.microsoft.VSCode"
+        case .zed: return "dev.zed.Zed"
+        case .xcode: return "com.apple.dt.Xcode"
         case .auto, .finder: return nil
         }
     }
 
-    private var resolved: Editor {
-        guard self == .auto else { return self }
-        return [.cursor, .vscode, .zed].first { $0.command.flatMap(Shell.which) != nil } ?? .finder
+    /// The URL scheme each editor registers to open a file at a line, so no command line tool is needed.
+    private var scheme: String? {
+        switch self {
+        case .cursor: return "cursor"
+        case .vscode: return "vscode"
+        case .zed: return "zed"
+        default: return nil
+        }
     }
+
+    var installed: Bool {
+        guard let id = bundleID else { return true }
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil
+    }
+
+    static var current: Editor { Editor(rawValue: UserDefaults.standard.string(forKey: "editor") ?? "") ?? .auto }
+
+    static var detected: Editor { [.cursor, .vscode, .zed].first { $0.installed } ?? .finder }
+
+    private var resolved: Editor { self == .auto ? Self.detected : self }
 
     static func open(_ file: URL, line: Int) {
         let editor = current.resolved
-        guard let cmd = editor.command, let exe = Shell.which(cmd) else { NSWorkspace.shared.open(file); return }
-        let args: [String]
-        switch editor {
-        case .xcode: args = ["-l", String(line), file.path]
-        case .zed: args = ["\(file.path):\(line)"]
-        default: args = ["-g", "\(file.path):\(line)"]
+        if let scheme = editor.scheme, editor.installed,
+           let path = file.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+           let url = URL(string: "\(scheme)://file\(path):\(line)") {
+            NSWorkspace.shared.open(url)
+        } else if editor == .xcode, let xed = Shell.which("xed") {
+            Task { _ = try? await Shell.run(xed, ["-l", String(line), file.path]) }
+        } else {
+            NSWorkspace.shared.open(file)
         }
-        Task { _ = try? await Shell.run(exe, args) }
     }
 }

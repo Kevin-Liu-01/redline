@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
-        page.message("Reading your changes…")
+        page.message("Reading your changes", loading: true)
         Task {
             do {
                 try page.show(manifest: try await library.manifest())
@@ -101,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc func reloadPage(_ sender: Any?) {
-        page.message("Reading your changes…")
+        page.message("Reading your changes", loading: true)
         Task {
             do { try page.show(manifest: try await library.manifest()) } catch { page.message(error.localizedDescription) }
         }
@@ -146,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             i.representedObject = e.rawValue
             i.target = self
             i.state = e.rawValue == current ? .on : .off
+            if !e.installed { i.action = nil }
             editorMenu.addItem(i)
         }
         let editorItem = NSMenuItem(title: "Open Files In", action: nil, keyEquivalent: "")

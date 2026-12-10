@@ -17,5 +17,5 @@ export function viewerCss(): string {
   ]
     .map(([family, file, style]) => `@font-face { font-family: "${family}"; src: url(/fonts/${file}) format("woff2"); font-weight: 100 900; font-style: ${style}; font-display: swap; }`)
     .join("\n");
-  return siteFile("app.css").toString().replace("/*FONTS*/", faces);
+  return siteFile("app.css").toString().replace("/*FONTS*/", faces).replace("/*LOADER*/", siteFile("loader.css").toString());
 }

@@ -182,7 +182,7 @@ def build(cfg: dict, out: Path | None = None, log=print) -> Path:
 
     manifest = make_manifest(cfg.get("title", "redline"), cfg.get("github"), rules, manifest_groups)
     js = (SITE / "app.js").read_bytes()
-    css = (SITE / "app.css").read_text().replace("/*FONTS*/", _font_faces())
+    css = (SITE / "app.css").read_text().replace("/*FONTS*/", _font_faces()).replace("/*LOADER*/", (SITE / "loader.css").read_text())
     (out / "app.js").write_bytes(js)
     (out / "app.css").write_text(css)
     (out / "OFL.txt").write_bytes((SITE / "fonts" / "OFL.txt").read_bytes())

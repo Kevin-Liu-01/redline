@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "../globals.css";
+import "../../src/redline/site/loader.css";
 import { LogoMark, Wordmark } from "@/components/logo";
 import { REPO, RULES, SITE } from "@/lib/data";
 import { DESCRIPTION, KEVIN, KEYWORDS, NAME, TAGLINE, ld, pageMeta } from "@/lib/meta";

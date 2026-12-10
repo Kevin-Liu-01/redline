@@ -1,17 +1,17 @@
 #!/bin/zsh
 # Builds Redline.app into mac/build: the Swift app, the Python engine and the web viewer it hosts.
-# Usage: mac/build.sh [--debug] [--zip]
+# Usage: mac/build.sh [--debug] [--dmg]
 #   --debug  a debug build for this Mac only
-#   --zip    also write mac/build/Redline.zip, the file the site's download button points at (attach it to a GitHub release)
+#   --dmg    also write mac/build/Redline.dmg, the file the site's download button points at (attach it to a GitHub release)
 set -euo pipefail
 here=${0:A:h}
 src=${here:h}/src/redline
 config=release
-zip=false
+dmg=false
 for a in "$@"; do
   case $a in
     --debug) config=debug ;;
-    --zip) zip=true ;;
+    --dmg) dmg=true ;;
     *) echo "unknown option $a" >&2; exit 2 ;;
   esac
 done
@@ -45,8 +45,14 @@ cp $here/build/AppIcon.icns $app/Contents/Resources/AppIcon.icns
 codesign --force --deep --sign - $app >/dev/null
 echo "built $app"
 
-if $zip; then
-  rm -f $here/build/Redline.zip
-  ditto -c -k --keepParent $app $here/build/Redline.zip
-  echo "zipped $here/build/Redline.zip ($(du -h $here/build/Redline.zip | cut -f1))"
+# The disk image opens on the app beside an Applications link, so installing is one drag.
+if $dmg; then
+  stage=$here/build/dmg
+  rm -rf $stage $here/build/Redline.dmg
+  mkdir -p $stage
+  cp -R $app $stage/
+  ln -s /Applications $stage/Applications
+  hdiutil create -quiet -volname Redline -srcfolder $stage -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov $here/build/Redline.dmg
+  rm -rf $stage
+  echo "wrote $here/build/Redline.dmg ($(du -h $here/build/Redline.dmg | cut -f1))"
 fi

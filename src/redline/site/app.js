@@ -12,6 +12,9 @@ const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><u
 const cicon = (cat) => `<svg class="cicon" aria-hidden="true"><use href="#i-c-${cat}"/></svg>`;
 const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 const narrow = () => matchMedia("(max-width: 980px)").matches;
+/* The comic loader (loader.css): code prints in, the pen strikes line 4, a stamp lands. The site's components/loader.tsx draws the same. */
+const LOADER_LINES = [58, 82, 44, 74, 66, 36];
+const loaderHTML = (label, cls = "") => `<div class="rl-load ${cls}" role="status"><div class="rl-sheet" aria-hidden="true" style="--f:3">${LOADER_LINES.map((w, i) => `<i class="${i === 3 ? "f" : ""}" style="--w:${w}%;--i:${i}"></i>`).join("")}<b class="rl-stamp"></b></div><span class="rl-cap"><span>${esc(label)}</span><span class="rl-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></span></div>`;
 
 /* Hosts that embed the viewer (the web app) load this script on an empty page; it builds its own shell. */
 if (!document.getElementById("app")) {
@@ -49,18 +52,23 @@ window.redline = {
   load(d) { DATA[d.id] = prepare(d); delete FAILED[d.id]; (waiting[d.id] || []).forEach((f) => f(DATA[d.id])); delete waiting[d.id]; },
   /* Host only: a change could not be read. */
   fail(id, msg) { FAILED[id] = msg; (waiting[id] || []).forEach((f) => f(null)); delete waiting[id]; },
+  /* Host only: work under way with nothing to show yet, such as reading a repository just added. */
+  busy(label) { $("#doc").innerHTML = loaderHTML(label); },
   /* Host only: a row's counts once its change is read. */
   row(r) {
     for (const it of [...M.groups.flatMap((g) => g.items), ...ITEMS]) if (it.id === r.id) Object.assign(it, r, { pending: false });
     renderSide(); if (S.id === r.id) renderBar();
   },
   /* Host only: the change list moved (a save, a commit, a new pull request). Changes in `details` replace loaded ones; `stale` ones reload. */
-  update({ groups, details = [], stale = [] }) {
+  update({ groups, details = [], stale = [], setup }) {
     M.groups = groups;
+    if (setup !== undefined) M.setup = setup;
     ITEMS.length = 0;
     ITEMS.push(...groups.flatMap((g) => g.items.map((it) => ({ ...it, group: g.name }))));
     for (const id of stale) { delete DATA[id]; delete FAILED[id]; }
     for (const d of details) { DATA[d.id] = prepare(d); delete FAILED[d.id]; }
+    // The welcome stays up until a repository is added, whatever else arrives.
+    if (S.id === null && M.setup) { renderSide(); renderDoc(); return; }
     if (!ITEMS.some((x) => x.id === S.id)) {
       const last = store.get("last", null), next = ITEMS.find((x) => x.id === last) || ITEMS[0];
       if (next) openChange(next.id); else { S.id = null; render(); }
@@ -404,17 +412,39 @@ async function renderDoc() {
   if (S.tab === "rules") return renderRulesDoc();
   const it = ITEMS.find((x) => x.id === S.id);
   if (!it) {
-    doc.innerHTML = HOST ? `<div class="empty-state">Add a repository to review its uncommitted work and branches as you save.<br><button class="sf-new host-add" data-act="add">${icon("plus")}Add repository</button></div>`
-      : `<div class="empty-state">No changes in this build.</div>`;
+    doc.innerHTML = HOST ? welcomeHTML() : `<div class="empty-state">No changes in this build.</div>`;
     return;
   }
-  if (!DATA[it.id] && HOST) doc.innerHTML = `<div class="empty-state reading">Reading ${it.number ? `#${it.number} ` : ""}${esc(it.title)}…</div>`;
+  if (!DATA[it.id]) doc.innerHTML = loaderHTML(`Reading ${it.number ? `#${it.number} ` : ""}${it.title}`);
   const d = DATA[it.id] || (await loadChange(it.id));
   if (!d) { doc.innerHTML = `<div class="empty-state">${FAILED[it.id] ? esc(FAILED[it.id]) : `Could not load data/${esc(it.id)}.js`}</div>`; return; }
   if (S.id !== it.id) return;
   doc.innerHTML = d.files.length ? d.files.map((f) => fileHTML(f, d)).join("") : `<div class="empty-state">This change has no files.</div>`;
   markCurrent();
   drawRail();
+}
+
+/* The Mac app's first run: repositories found on this Mac to add in one click, and what the app needs to read changes. */
+function welcomeHTML() {
+  const w = M.setup || {};
+  const repos = (w.suggestions || []).map((r) => `<button class="wl-repo" data-act="addpath" data-path="${esc(r.path)}">
+      <span class="wl-name">${esc(r.name)}</span><span class="wl-path">${esc(r.short)}</span><span class="wl-ago">${esc(r.ago)}</span>${icon("plus", "wl-plus")}</button>`).join("");
+  const check = (ok, title, detail) => `<li class="${ok ? "ok" : "todo"}">${icon(ok ? "check-circle" : "circle", "sm")}<span><b>${title}</b>${detail ? ` ${detail}` : ""}</span></li>`;
+  const gh = { ready: [true, "GitHub", "signed in. Pull requests you review and your own show in the sidebar."],
+    signedOut: [false, "GitHub", "Run <code>gh auth login</code> in a terminal to see pull requests."],
+    missing: [false, "GitHub CLI", "Run <code>brew install gh</code>, then <code>gh auth login</code>, to see pull requests."] }[w.github] || [false, "GitHub", "checking…"];
+  return `<div class="welcome">
+    <h2>${M.groups.some((g) => g.repo) ? "Add another repository" : "Add a repository"}</h2>
+    <p>redline reviews its uncommitted work and the branches ahead of main, and updates as you save.</p>
+    ${repos ? `<div class="wl-list" aria-label="Repositories on this Mac">${repos}</div>` : ""}
+    <button class="wl-choose" data-act="add">${icon("folder-open", "sm")}Choose a folder…</button>
+    <ul class="wl-checks">
+      ${check(true, `Python ${esc(w.python || "")}`, "runs the review engine.")}
+      ${check(gh[0], gh[1], gh[2])}
+      ${w.editor ? check(true, esc(w.editor), "opens files at the line you double-click. Change it in File › Open Files In.")
+        : check(false, "Editor", "none found, so files open in their default app. Pick one in File › Open Files In.")}
+    </ul>
+  </div>`;
 }
 
 async function renderRulesDoc() {
@@ -611,7 +641,7 @@ function closeDrawers() { $("#app").classList.remove("side-open", "panel-open");
 function render() {
   syncView();
   renderSide(); renderBar(); renderPanel(); renderDoc();
-  $("#app").classList.toggle("no-panel", !S.panel || S.tab === "rules");
+  $("#app").classList.toggle("no-panel", !S.panel || S.tab === "rules" || (HOST && !S.id));
 }
 
 /* Exports */
@@ -950,6 +980,7 @@ document.addEventListener("click", async (e) => {
     case "export": openExport(); break;
     case "keys": keysHelp(); break;
     case "add": HOST?.postMessage({ type: "add" }); break;
+    case "addpath": $("#doc").innerHTML = loaderHTML(`Reading ${t.querySelector(".wl-name")?.textContent || "the repository"}`); HOST?.postMessage({ type: "addpath", path: t.dataset.path }); break;
     case "unrepo": e.stopPropagation(); HOST?.postMessage({ type: "unrepo", repo: t.dataset.repo }); break;
     case "theme": toggleTheme(); break;
     case "skin": cycleSkin(); break;
@@ -999,7 +1030,7 @@ function applyWidths() {
   if (S.sideW) st.setProperty("--side", `${S.sideW}px`); else st.removeProperty("--side");
   if (S.panelW) st.setProperty("--panel", `${S.panelW}px`); else st.removeProperty("--panel");
   $("#app").classList.toggle("no-side", !S.sideOn);
-  $("#app").classList.toggle("no-panel", !S.panel || S.tab === "rules");
+  $("#app").classList.toggle("no-panel", !S.panel || S.tab === "rules" || (HOST && !S.id));
 }
 for (const grip of document.querySelectorAll(".grip")) {
   const which = grip.id === "grip-side" ? "side" : "panel";
@@ -1093,7 +1124,8 @@ addEventListener("hashchange", () => { const id = decodeURIComponent(location.ha
 {
   const fromHash = decodeURIComponent(location.hash.slice(1));
   const last = store.get("last", null);
-  const first = ITEMS.find((x) => x.id === fromHash) || ITEMS.find((x) => x.id === last) || ITEMS[0];
+  // A first run in the Mac app opens on the welcome, even when pull requests are already listed.
+  const first = HOST && M.setup ? null : ITEMS.find((x) => x.id === fromHash) || ITEMS.find((x) => x.id === last) || ITEMS[0];
   if (first) openChange(first.id, !fromHash && !EMBED); else render();
   if (Q.get("tab") === "rules") { S.tab = "rules"; S.focusRule = RULES[Q.get("rule")] ? Q.get("rule") : null; render(); }
   if (first && Q.has("explain")) loadChange(first.id).then(async () => {

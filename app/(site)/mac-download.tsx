@@ -1,7 +1,7 @@
 import { REPO } from "@/lib/data";
 
-/* The Mac app ships as a zip on the latest GitHub release, built by mac/build.sh --zip. */
-export const MAC_DOWNLOAD = `${REPO}/releases/latest/download/Redline.zip`;
+/* The Mac app ships as a disk image on the latest GitHub release, built by mac/build.sh --dmg. */
+export const MAC_DOWNLOAD = `${REPO}/releases/latest/download/Redline.dmg`;
 
 export function MacDownload() {
   return (

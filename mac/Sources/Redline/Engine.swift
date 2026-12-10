@@ -46,6 +46,12 @@ actor Engine {
         return dir
     }
 
+    /// The interpreter's version as "3.12", for the welcome screen.
+    func pythonVersion() async -> String? {
+        guard let py = await findPython() else { return nil }
+        return try? await Shell.text(py, ["-c", "import sys; print('%d.%d' % sys.version_info[:2])"])
+    }
+
     func findPython() async -> String? {
         if let python { return python }
         var candidates = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"]

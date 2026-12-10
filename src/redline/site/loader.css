@@ -1,0 +1,40 @@
+/* Loading, in the comic style: a tilted panel where code prints line by line, the red pen strikes the flagged line,
+   and a stamp lands. The viewer, the Mac app and the site all use this file. One loop is 2.6 s. */
+.rl-load { display: grid; justify-items: center; align-content: center; gap: 20px; padding: 72px 24px; color: var(--ink); }
+.rl-sheet { position: relative; isolation: isolate; width: 168px; padding: 16px 30px 18px 18px; display: grid; gap: 8px; background: var(--raise); transform: rotate(-2deg);
+  clip-path: polygon(0 0, 100% 7px, 100% 100%, 0 calc(100% - 4px)); }
+.rl-sheet::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ink) 15%, transparent) 0 1.3px, transparent 1.5px) 0 0 / 6px 6px;
+  -webkit-mask-image: radial-gradient(90% 80% at 100% 100%, #000, transparent 65%); mask-image: radial-gradient(90% 80% at 100% 100%, #000, transparent 65%); }
+.rl-sheet i { position: relative; display: block; height: 6px; width: var(--w); border-radius: 1px; background: var(--ink-3); transform-origin: left;
+  animation: rl-print 2.6s cubic-bezier(.2, .8, .2, 1) infinite; animation-delay: calc(var(--i) * 80ms); }
+.rl-sheet i.f { background: var(--ink); }
+/* The flagged line: red halftone behind it, then the pen. */
+.rl-sheet i.f::before { content: ""; position: absolute; inset: -5px -9px; z-index: -1; opacity: 0;
+  background: radial-gradient(circle, color-mix(in srgb, var(--red) 50%, transparent) 0 1.4px, transparent 1.6px) 0 0 / 5px 5px; animation: rl-tone 2.6s infinite; }
+.rl-sheet i.f::after { content: ""; position: absolute; left: -7px; right: -12px; top: 50%; height: 3px; margin-top: -1.5px; background: var(--red); transform-origin: left; transform: scaleX(0);
+  animation: rl-pen 2.6s cubic-bezier(.65, 0, .35, 1) infinite; }
+/* The stamp: the rotated red square from the mark, beside the flagged line. */
+.rl-stamp { position: absolute; right: 10px; top: calc(16px + var(--f) * 14px - 2px); width: 10px; height: 10px; background: var(--red); transform: rotate(14deg) scale(0); animation: rl-stamp 2.6s infinite; }
+.rl-cap { display: inline-flex; align-items: baseline; padding: 5px 10px 4px; background: var(--cap, var(--ink)); color: var(--cap-ink, var(--bg)); font-weight: 800; font-size: 11px; line-height: 1.3;
+  letter-spacing: .07em; text-transform: uppercase; transform: rotate(-1.5deg); max-width: 440px; }
+.rl-cap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-dots i { font-style: normal; animation: rl-dot 1.2s infinite; }
+.rl-dots i:nth-child(2) { animation-delay: .2s; }
+.rl-dots i:nth-child(3) { animation-delay: .4s; }
+/* Inline, beside a field: the panel shrinks and the caption reads as a sentence. */
+.rl-load.sm { grid-auto-flow: column; justify-content: center; align-items: center; gap: 10px; padding: 0; }
+.rl-load.sm .rl-sheet { zoom: .38; }
+.rl-load.sm .rl-cap { transform: none; background: none; color: var(--ink-2); font-weight: 500; font-size: 13.5px; letter-spacing: 0; text-transform: none; padding: 0; max-width: none; }
+
+@keyframes rl-print { 0% { transform: scaleX(0); opacity: 1; } 20%, 88% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes rl-pen { 0%, 34% { transform: scaleX(0); opacity: 1; } 50%, 88% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes rl-tone { 0%, 46% { opacity: 0; } 56%, 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rl-stamp { 0%, 52% { transform: rotate(14deg) scale(0); } 58% { transform: rotate(14deg) scale(1.35); } 64%, 88% { transform: rotate(14deg) scale(1); opacity: 1; } 100% { transform: rotate(14deg) scale(1); opacity: 0; } }
+@keyframes rl-dot { 0%, 20% { opacity: .2; } 50% { opacity: 1; } 100% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) {
+  .rl-sheet i, .rl-sheet i.f::before, .rl-sheet i.f::after, .rl-stamp, .rl-dots i { animation: none; }
+  .rl-sheet i.f::before { opacity: 1; }
+  .rl-sheet i.f::after { transform: scaleX(1); }
+  .rl-stamp { transform: rotate(14deg); }
+}

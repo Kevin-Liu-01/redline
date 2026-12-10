@@ -48,6 +48,7 @@ final class Library {
         mergeRules(m["rules"] as? [[String: Any]] ?? [])
         m["rules"] = rules
         m["groups"] = groups()
+        if let s = await setup() { m["setup"] = s }
         base = m
         watcher.watch(repos)
         return m
@@ -110,6 +111,51 @@ final class Library {
         return "\(name)-\(String(h % 46656, radix: 36))-\(slug)"
     }
 
+    // MARK: First run
+
+    /// What the welcome screen shows until a repository is added: repositories found on this Mac and what the app runs on.
+    func setup() async -> [String: Any]? {
+        guard repos.isEmpty else { return nil }
+        let found = await Task.detached { Self.findRepositories() }.value
+        let ago = RelativeDateTimeFormatter()
+        ago.unitsStyle = .short
+        let home = NSHomeDirectory()
+        let editor = Editor.current == .auto ? Editor.detected : Editor.current
+        return [
+            "python": await Engine.shared.pythonVersion() ?? "",
+            "github": ["ready": "ready", "signedOut": "signedOut", "missing": "missing"]["\(github)"] ?? "unknown",
+            "editor": editor == .finder ? "" : editor.label,
+            "suggestions": found.map { r in
+                ["path": r.path, "name": URL(fileURLWithPath: r.path).lastPathComponent,
+                 "short": r.path.hasPrefix(home) ? "~" + r.path.dropFirst(home.count) : r.path,
+                 "ago": ago.localizedString(for: r.touched, relativeTo: Date())]
+            },
+        ]
+    }
+
+    /// Git repositories in the folders people keep code in, most recently worked on first.
+    nonisolated static func findRepositories(limit: Int = 8) -> [(path: String, touched: Date)] {
+        let fm = FileManager.default
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        let places = ["repos", "code", "Code", "Developer", "dev", "src", "Projects", "projects", "GitHub", "Documents/GitHub", "work", "Sites"]
+        var seen = Set<String>()
+        var out: [(path: String, touched: Date)] = []
+        for place in places {
+            let dir = home.appendingPathComponent(place)
+            guard let names = try? fm.contentsOfDirectory(atPath: dir.path) else { continue }
+            for name in names where !name.hasPrefix(".") {
+                let repo = dir.appendingPathComponent(name)
+                let git = repo.appendingPathComponent(".git")
+                // The index changes on every stage, commit and checkout, so it dates the last real work.
+                let marker = [git.appendingPathComponent("index"), git.appendingPathComponent("HEAD"), git].first { fm.fileExists(atPath: $0.path) }
+                guard let marker, seen.insert(repo.resolvingSymlinksInPath().path).inserted,
+                      let touched = (try? marker.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else { continue }
+                out.append((repo.path, touched))
+            }
+        }
+        return Array(out.sorted { $0.touched > $1.touched }.prefix(limit))
+    }
+
     // MARK: Repositories
 
     private func readRepo(_ repo: String) async {
@@ -148,12 +194,13 @@ final class Library {
                     continue
                 }
                 if !repos.contains(root.path) { repos.append(root.path) }
+                page?.busy("Reading \(root.lastPathComponent)")
                 await readRepo(root.path)
                 first = first ?? root.path
             }
             guard let first else { return }
             save()
-            page?.update(groups: groups())
+            page?.update(groups: groups(), setup: await setup())
             if let id = repoRows[first]?.first?["id"] as? String { page?.focus(id) }
         }
     }
@@ -162,7 +209,7 @@ final class Library {
         repos.removeAll { $0 == repo }
         repoRows[repo] = nil
         save()
-        page?.update(groups: groups())
+        Task { page?.update(groups: groups(), setup: await setup()) }
     }
 
     private func save() {

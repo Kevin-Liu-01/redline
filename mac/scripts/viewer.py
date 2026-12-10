@@ -18,7 +18,10 @@ css = "\n".join(f'@font-face {{ font-family: "{fam}"; src: url("fonts/{name}") f
 for _, name, _ in faces:
     shutil.copy(SITE / "fonts" / name, out / "fonts" / name)
 shutil.copy(SITE / "fonts" / "OFL.txt", out / "fonts" / "OFL.txt")
-(out / "app.css").write_text((SITE / "app.css").read_text().replace("/*FONTS*/", css))
+loader = (SITE / "loader.css").read_text()
+(out / "app.css").write_text((SITE / "app.css").read_text().replace("/*FONTS*/", css).replace("/*LOADER*/", loader))
+# The app's own pages (starting up, errors) show the same loader.
+(out / "loader.css").write_text(loader)
 shutil.copy(SITE / "app.js", out / "app.js")
 
 sprite = (SITE / "icons.svg").read_text().replace("<svg ", '<svg style="display:none" aria-hidden="true" ', 1)

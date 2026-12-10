@@ -42,14 +42,28 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         web.loadFileURL(index, allowingReadAccessTo: Self.root)
     }
 
-    /// A blank page in the viewer's colors, with one line, for before the first manifest and for errors.
-    func message(_ text: String) {
+    /// A page in the viewer's colors for before the first manifest: the comic loader while `loading`, otherwise one line (an error).
+    func message(_ text: String, loading: Bool = false) {
+        let loader = (Bundle.main.resourceURL?.appendingPathComponent("viewer/loader.css")).flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+        let safe = text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+        let lines = [58, 82, 44, 74, 66, 36].enumerated().map { i, w in "<i class=\"\(i == 3 ? "f" : "")\" style=\"--w:\(w)%;--i:\(i)\"></i>" }.joined()
+        let body = loading
+            ? "<div class=\"rl-load\" role=\"status\"><div class=\"rl-sheet\" aria-hidden=\"true\" style=\"--f:3\">\(lines)<b class=\"rl-stamp\"></b></div><span class=\"rl-cap\"><span>\(safe)</span><span class=\"rl-dots\" aria-hidden=\"true\"><i>.</i><i>.</i><i>.</i></span></span></div>"
+            : "<p>\(safe)</p>"
         let html = """
-        <!doctype html><meta name="color-scheme" content="light dark"><style>html,body{height:100%;margin:0}body{display:grid;place-items:center;
-        font:14px/1.5 -apple-system,system-ui;color:#8a857c;background:#fbfaf6;padding:0 48px;text-align:center}
-        @media (prefers-color-scheme:dark){body{background:#121211;color:#8f8a80}}code{font:12px ui-monospace,monospace}</style><p>\(text)</p>
+        <!doctype html><meta name="color-scheme" content="light dark"><style>
+        :root{--bg:#f7f6f3;--raise:#fff;--ink:#161514;--ink-2:#5d5953;--ink-3:#78736b;--red:#d2321b}
+        @media (prefers-color-scheme:dark){:root{--bg:#121211;--raise:#1f1e1c;--ink:#ecebe7;--ink-2:#a9a59d;--ink-3:#8c877e;--red:#ff5b3d}}
+        html,body{height:100%;margin:0}body{display:grid;place-items:center;font:14px/1.5 -apple-system,system-ui;color:var(--ink-2);background:var(--bg);padding:0 48px;text-align:center}
+        \(loader)</style>\(body)
         """
         web.loadHTMLString(html, baseURL: nil)
+    }
+
+    /// Work under way with nothing to show yet, drawn in the page's own loader.
+    func busy(_ label: String) {
+        guard let a = try? Self.json([label]) else { return }
+        call("redline.busy(...\(a))")
     }
 
     static func json(_ obj: Any) throws -> String {
@@ -69,8 +83,11 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
     // MARK: To the page
 
-    func update(groups: [[String: Any]], details: [[String: Any]] = [], stale: [String] = []) {
-        guard let arg = try? Self.json(["groups": groups, "details": details, "stale": stale]) else { return }
+    /// `setup` is the welcome's state while no repository is added; pass it whenever repositories change, nil once one is.
+    func update(groups: [[String: Any]], details: [[String: Any]] = [], stale: [String] = [], setup: [String: Any]?? = .none) {
+        var body: [String: Any] = ["groups": groups, "details": details, "stale": stale]
+        if case .some(let s) = setup { body["setup"] = s ?? NSNull() }
+        guard let arg = try? Self.json(body) else { return }
         call("redline.update(\(arg))")
     }
 
@@ -117,6 +134,8 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             if let id = body["id"] as? String, let path = body["path"] as? String { library.open(id: id, path: path, line: body["line"] as? Int ?? 1) }
         case "add":
             onAdd()
+        case "addpath":
+            if let path = body["path"] as? String { library.add([URL(fileURLWithPath: path)]) }
         case "unrepo":
             if let repo = body["repo"] as? String { library.remove(repo) }
         case "chrome":
