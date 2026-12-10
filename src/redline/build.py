@@ -139,8 +139,8 @@ def change_detail(change: Change, rules: list[Rule], options: dict) -> tuple[dic
 
 
 def _font_faces() -> str:
-    """Katagami Sans and Mono as data URIs, so the site renders the same from file:// (OFL, see OFL.txt)."""
-    faces = [("Katagami Sans", "KatagamiSans.woff2", "normal"), ("Katagami Sans", "KatagamiSans-Italic.woff2", "italic"), ("Katagami Mono", "KatagamiMono.woff2", "normal")]
+    """Katagami Sans and Mono, and Redline Display for headlines, as data URIs, so the site renders the same from file:// (OFL, see OFL.txt)."""
+    faces = [("Katagami Sans", "KatagamiSans.woff2", "normal"), ("Katagami Sans", "KatagamiSans-Italic.woff2", "italic"), ("Katagami Mono", "KatagamiMono.woff2", "normal"), ("Redline Display", "RedlineDisplay.woff2", "normal")]
     out = []
     for family, name, style in faces:
         data = base64.b64encode((SITE / "fonts" / name).read_bytes()).decode()

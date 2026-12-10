@@ -12,7 +12,7 @@ out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 (out / "fonts").mkdir(exist_ok=True)
 
-faces = [("Katagami Sans", "KatagamiSans.woff2", "normal"), ("Katagami Sans", "KatagamiSans-Italic.woff2", "italic"), ("Katagami Mono", "KatagamiMono.woff2", "normal")]
+faces = [("Katagami Sans", "KatagamiSans.woff2", "normal"), ("Katagami Sans", "KatagamiSans-Italic.woff2", "italic"), ("Katagami Mono", "KatagamiMono.woff2", "normal"), ("Redline Display", "RedlineDisplay.woff2", "normal")]
 css = "\n".join(f'@font-face {{ font-family: "{fam}"; src: url("fonts/{name}") format("woff2"); font-weight: 100 900; font-style: {style}; font-display: block; }}'
                 for fam, name, style in faces)
 for _, name, _ in faces:
