@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { RULES, SITE, REPO, VERSION } from "./data";
 
 export const NAME = "redline";
-export const TAGLINE = "Code review that explains itself";
-export const DESCRIPTION = `Drop a pull request or a diff. redline shows every changed file in full and writes ${RULES.length} kinds of problems, from AI-written code tells to classic smells, as comments that say what is wrong, why it matters and what to do.`;
+export const TAGLINE = "Code review with a senior engineer's eye";
+export const DESCRIPTION = `redline reviews a pull request or a diff with what a senior engineer knows. It flags ${RULES.length} code antipatterns, from swallowed errors and N+1 queries to the tells of AI-written code, and every flag says what is wrong, why it matters and what to write instead.`;
 export const KEYWORDS = [
   "code review", "AI code review", "pull request review", "diff viewer", "static analysis", "linter", "code smells",
   "AI-generated code", "LLM code", "vibe coding", "agent prompt", "GitHub pull request", "open source",

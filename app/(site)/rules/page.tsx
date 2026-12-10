@@ -8,7 +8,7 @@ import { RuleList } from "./rule-list";
 
 export const metadata: Metadata = pageMeta({
   title: "Rules",
-  description: `All ${RULES.length} redline rules for AI-written code and classic code smells, by category: what each flags, why it matters and what to do instead.`,
+  description: `All ${RULES.length} redline rules: the code antipatterns a senior engineer calls out in review, by category, each with what it flags, why it matters and what to write instead.`,
   path: "/rules",
 });
 

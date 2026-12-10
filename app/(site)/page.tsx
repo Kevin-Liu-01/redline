@@ -23,12 +23,73 @@ const ROWS = hero.lines.slice(0, 16).map((raw, i) => ({
   kind: flagLines.has(i + 1) ? ("flag" as const) : added.has(i + 1) ? ("add" as const) : ("ctx" as const),
 }));
 
-/* How redline differs from a linter or a review bot, under the hero's statement of what it does. */
-const ONE_DIFF = [
+/* The principles redline is built on, as the README states them. */
+const PRINCIPLES = [
+  ["Judgment, written down", "Each rule is an antipattern a senior reviewer would call out, with their reasoning and its sources."],
+  ["Every flag explains itself", "What is wrong, why it matters, what to write instead. You learn the pattern, not just the fix."],
   ["Only what you changed", "It flags what the change adds. Problems already in the file wait in their own list."],
-  ["The same answer every time", "Rules are code with tests and cited sources. No model guesses, so a rerun never changes its mind."],
-  ["Your pull request stays yours", "redline posts and commits nothing. Read the review, export it, or hand the list to your agent."],
+  ["The same answer every time", "Rules are code with tests. No model guesses, and nothing is posted or committed."],
 ] as const;
+
+/* A short function with three antipatterns a senior engineer would circle, marked the way redline marks them, with the note each one gets.
+ * Each line is a list of [text, note number]; 0 is plain code. The notes are the real rules' titles with their reasoning, shortened. */
+const READ: [string, number][][] = [
+  [["async function overdueFines(members) {", 0]],
+  [["  const fines = [];", 0]],
+  [["  for (const m of members) {", 0]],
+  [["    const loans = ", 0], ["await db.query(", 1]],
+  [["      \"", 0], ["SELECT *", 2], [" FROM loans WHERE member = ?\", m.id);", 0]],
+  [["    fines.push(...loans.filter(isLate));", 0]],
+  [["  }", 0]],
+  [["  try {", 0]],
+  [["    await notify(fines);", 0]],
+  [["  } ", 0], ["catch (e) {}", 3]],
+  [["  return fines;", 0]],
+  [["}", 0]],
+];
+const READ_NOTES = [
+  ["Await inside a loop (N+1)", "One query per member, one after another. Batch them into one."],
+  ["Reads whole rows", "Every column comes back. Select the ones the code reads."],
+  ["Empty catch", "The error disappears, and nothing tells you this failed."],
+] as const;
+
+/** What redline is: a senior engineer's judgment about antipatterns, written down as rules, and the principles behind it. */
+function WhatItIs() {
+  return (
+    <section className="panel-c shade p-one" aria-labelledby="one-job">
+      <span className="caption-c">What redline is</span>
+      <div className="one-say">
+        <h2 id="one-job">The review a <em>senior engineer</em> would give.</h2>
+        <p>
+          Senior engineers catch antipatterns on sight: the query inside a loop, the catch that swallows the error, the test that mocks the code it
+          tests. redline writes that judgment down as {RULES.length} rules and flags every one your change adds, with what is wrong, why it matters
+          and what to write instead.
+        </p>
+      </div>
+      <SeniorRead />
+      <ol className="one-diff">
+        {PRINCIPLES.map(([title, body]) => <li key={title}><b>{title}</b>{body}</li>)}
+      </ol>
+    </section>
+  );
+}
+
+function SeniorRead() {
+  return (
+    <figure className="sr" aria-label="A function with three antipatterns marked in red, and a senior engineer's note on each">
+      <ol className="sr-sheet">
+        {READ.map((line, i) => (
+          <li key={i} className={line.some(([, n]) => n) ? "hit" : undefined}>
+            {line.map(([text, n], j) => (n ? <span key={j} className="sr-mark" data-n={n}>{text}</span> : text))}
+          </li>
+        ))}
+      </ol>
+      <ol className="sr-notes">
+        {READ_NOTES.map(([title, body]) => <li key={title}><b>{title}</b>{body}</li>)}
+      </ol>
+    </figure>
+  );
+}
 
 const WAYS = [
   { href: "/rules", icon: "c-rules", label: "Rules" },
@@ -91,20 +152,7 @@ export default async function Home() {
       </section>
 
       <div className="wrap comic-page">
-        <section className="panel-c shade p-one" aria-labelledby="one-job">
-          <span className="caption-c">What it does</span>
-          <div className="one-say">
-            <h2 id="one-job">One job: <em>code review</em>.</h2>
-            <p>
-              redline reads a change as whole files, marks the exact characters a rule caught, and writes each mark as a comment: what is wrong, why it
-              matters, what to write instead. Its {RULES.length} rules come from what people catch in AI-written code, like swallowed errors, <code>as any</code>,
-              comments that narrate the edit and tests that mock what they test.
-            </p>
-          </div>
-          <ol className="one-diff">
-            {ONE_DIFF.map(([title, body]) => <li key={title}><b>{title}</b>{body}</li>)}
-          </ol>
-        </section>
+        <WhatItIs />
 
         <section className="panel-c p-proof" aria-label={`${hero.path} printed as a city of characters, with what redline flagged in red`}>
           <ProofScene />

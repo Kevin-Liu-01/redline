@@ -15,7 +15,7 @@ export function SiteFoot() {
       <div className="foot-top">
         <div className="foot-brand">
           <Link href="/" className="mark" aria-label="redline home"><LogoMark /><Wordmark /></Link>
-          <p>Code review that explains itself.</p>
+          <p>Code review with a senior engineer's eye.</p>
           <CopyLine text={`pip install git+${REPO}`} />
         </div>
         {COLS.map((c) => (

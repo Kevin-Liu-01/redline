@@ -520,7 +520,7 @@ function welcomeHTML() {
     w.editor ? [true, esc(w.editor), "Double-click a line to open it there. Change it in File › Open Files In."] : [false, "Editor", "None found, so files open in their default app. Pick one in File › Open Files In."]];
   return `<div class="welcome">
     <h2 class="wl-hero">${M.groups.some((g) => g.repo) ? "Add another <em>repository</em>" : "Welcome to <em>redline</em>"}</h2>
-    <p class="wl-lede">Add a repository and redline reviews its uncommitted work and every branch ahead of main, redrawing as you save.</p>
+    <p class="wl-lede">Add a repository and redline flags what a senior engineer would in its uncommitted work and every branch ahead of main, redrawing as you save.</p>
     <div class="wl-sheet">
       ${repos ? `<div class="wl-list" aria-label="Repositories on this Mac">${repos}</div>` : `<p class="wl-none">No repositories in the usual folders. Choose one.</p>`}
       <button class="wl-choose" data-act="add">${icon("folder-open", "sm")}Choose a folder…</button>

@@ -12,9 +12,18 @@
 
 # redline
 
-redline is open source code review that explains itself. Drop in a pull request or a diff and it shows every changed file in full, marks the exact characters a rule flagged, and writes each flag as a comment: what is wrong, why it matters, and what to do instead.
+redline is code review with a senior engineer's eye. A senior engineer reading your change spots the antipatterns on sight: the query inside a loop, the catch that swallows the error, the test that mocks the code it tests, the `as any` hiding a bug. redline writes that judgment down as 148 rules and flags every one your change adds, as a comment that says what is wrong, why it matters and what to write instead.
 
-It ships 148 rules drawn from what people complain about in AI-written code and from the classic code smells: swallowed errors, `as any`, comments that narrate the edit, placeholder code, tests that mock the thing they test, sequential awaits, N+1 loops, whole-row reads, string-built SQL, and the marks of generated UI. Every rule cites its sources in [docs/research.md](docs/research.md).
+The rules cover the classic code smells and what people complain about in AI-written code: swallowed errors, `as any`, comments that narrate the edit, placeholder code, tests that mock the thing they test, sequential awaits, N+1 loops, whole-row reads, string-built SQL, and the marks of generated UI. Every rule cites its sources in [docs/research.md](docs/research.md).
+
+## Principles
+
+- **Judgment, written down.** Each rule is an antipattern a senior reviewer would call out, with the reasoning they would give and the sources behind it.
+- **Every flag explains itself.** What is wrong, why it matters, what to write instead. You learn the pattern, not just the fix.
+- **Only what you changed.** redline flags what the change adds. Problems already in the file wait in their own list.
+- **The same answer every time.** Rules are code with tests. No model guesses, so a rerun never changes its mind.
+- **Quiet on purpose.** A noisy rule gets ignored, so a rule that flags good code gets fixed or cut.
+- **Hands off.** redline posts and commits nothing. You read the review, export it, or hand it to your agent.
 
 ![The redline review screen: whole files with flagged lines and comments under them, findings on the right](docs/screenshot.png)
 
