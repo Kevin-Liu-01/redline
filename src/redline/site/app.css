@@ -76,7 +76,7 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; padding: 0 4px; b
 .mark { display: flex; align-items: center; gap: 8px; font-weight: 640; font-size: 15px; letter-spacing: -.005em; margin-right: auto; }
 .logo-mark { width: 33px; height: 24px; flex: none; overflow: visible; }
 a.mark { color: var(--ink); text-decoration: none; }
-.wordmark { display: block; height: 19px; width: auto; aspect-ratio: 92 / 28; overflow: visible; }
+.wordmark { display: block; height: 19px; width: auto; aspect-ratio: 100.2 / 28; overflow: visible; }
 .wm-i { fill: var(--red); }
 .wm-dot { transform-box: fill-box; transform-origin: 50% 50%; transform: rotate(-12deg); transition: transform 260ms var(--ease); }
 a.mark:hover .wm-dot { transform: rotate(-28deg) translateY(-1.5px); }
