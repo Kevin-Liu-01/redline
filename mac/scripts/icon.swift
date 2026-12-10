@@ -19,13 +19,18 @@ func draw(_ px: Int) -> Data {
     let u: CGFloat = 824 / 28
     func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 100 + (x - 2) * u, y: 100 + (y - 2) * u) }
 
-    let tile = CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 185, cornerHeight: 185, transform: nil)
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: 12), blur: 28, color: CGColor(gray: 0, alpha: 0.35))
+    // The tile is the squircle macOS masks icons with, so macOS 26 shows it as drawn instead of shrinking it onto a grey plate.
+    let tile = CGMutablePath()
+    for i in 0..<720 {
+        let t = CGFloat(i) / 720 * 2 * .pi, c = cos(t), n = sin(t), e: CGFloat = 2 / 5
+        let q = CGPoint(x: 512 + 412 * (c < 0 ? -1 : 1) * pow(abs(c), e), y: 512 + 412 * (n < 0 ? -1 : 1) * pow(abs(n), e))
+        if i == 0 { tile.move(to: q) } else { tile.addLine(to: q) }
+    }
+    tile.closeSubpath()
     ctx.addPath(tile)
-    ctx.setFillColor(hex(0x161514))
-    ctx.fillPath()
-    ctx.restoreGState()
+    ctx.clip()
+    let shade = CGGradient(colorsSpace: cs, colors: [hex(0x2A2725), hex(0x121110)] as CFArray, locations: [0, 1])!
+    ctx.drawLinearGradient(shade, start: CGPoint(x: 512, y: 100), end: CGPoint(x: 512, y: 924), options: [])
 
     // The r: M8 27V17A7 7 0 0 1 15 10H19V16H16.5A2.5 2.5 0 0 0 14 18.5V27Z, arcs as cubic quarter circles.
     let k: CGFloat = 0.5523
@@ -43,10 +48,16 @@ func draw(_ px: Int) -> Data {
     ctx.setFillColor(hex(0xFBFAF6))
     ctx.fillPath()
 
-    // The red line runs from the r's shoulder off the tile's edge.
-    let a = p(19, 10), b = p(31.2, 16)
+    // The red line runs from the r's shoulder off the tile's edge, cut by the squircle.
+    let a = p(19, 10), b = p(32, 16)
     ctx.setFillColor(hex(0xD2321B))
     ctx.fill(CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y))
+
+    // A hairline of light along the rim, as macOS 26's own icons have.
+    ctx.addPath(tile)
+    ctx.setStrokeColor(CGColor(gray: 1, alpha: 0.12))
+    ctx.setLineWidth(6)
+    ctx.strokePath()
 
     let img = ctx.makeImage()!
     return NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])!
