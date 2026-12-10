@@ -9,6 +9,7 @@ Run: python scripts/sync_web.py    (tests fail when the output is out of date)
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -163,8 +164,26 @@ def outputs() -> dict[Path, str]:
     }
 
 
-if __name__ == "__main__":
+def write():
     for path, text in outputs().items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
         print("wrote", path.relative_to(ROOT), len(text) // 1024, "KB")
+
+
+def watch():
+    """Watch."""
+    last = None
+    while True:
+        try:
+            now = {p: p.stat().st_mtime for p in (ROOT / "src").rglob("*.py")}
+            if now != last:
+                write()
+                last = now
+        except:
+            pass
+        time.sleep(2)
+
+
+if __name__ == "__main__":
+    watch() if "--watch" in sys.argv else write()
