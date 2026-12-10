@@ -566,6 +566,10 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .foot-brand .mark { display: inline-flex; margin: 0; }
 .foot-brand p { margin: 14px 0 0; color: var(--ink-2); font-size: 15px; }
 .foot-col { display: grid; gap: 10px; justify-items: start; }
+.copy-line { display: inline-flex; align-items: center; max-width: 100%; margin-top: 18px; background: var(--sheet); clip-path: polygon(0 2px, 100% 0, 100% 100%, 0 100%); }
+.copy-line code { padding: 9px 4px 9px 12px; font: 500 12.5px var(--font-mono), monospace; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.copy-line button { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: none; color: var(--ink-2); cursor: pointer; transition: color var(--fast), background var(--fast); }
+.copy-line button:hover { color: var(--ink); background: var(--chip); }
 .foot-col h2 { margin: 0 0 2px; font-size: 13px; font-weight: 560; color: var(--ink-3); }
 .foot a { color: var(--ink); text-decoration: none; transition: color var(--fast); }
 .foot a:hover { color: var(--red); }

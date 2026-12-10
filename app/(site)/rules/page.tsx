@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { Iso } from "@/components/iso";
 import { PageHead } from "@/components/page-head";
 import { CATEGORIES, RULES } from "@/lib/data";
+import { pageMeta } from "@/lib/meta";
 import type { Item } from "@/lib/iso";
 import { RuleList } from "./rule-list";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Rules",
-  description: `Every one of redline's ${RULES.length} rules: what it flags, why it matters and what to do instead.`,
-};
+  description: `All ${RULES.length} redline rules for AI-written code and classic code smells, by category: what each flags, why it matters and what to do instead.`,
+  path: "/rules",
+});
 
 export default function RulesPage() {
   const rows = RULES.map(({ id, title, severity, category, why, languages }) => ({ id, title, severity, category, why, languages }));

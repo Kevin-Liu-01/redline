@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Iso } from "@/components/iso";
-import { CATEGORIES, REPO, RULES, RULE_BY_ID, languageNames, scopeName } from "@/lib/data";
+import { CATEGORIES, REPO, RULES, RULE_BY_ID, SITE, languageNames, scopeName } from "@/lib/data";
+import { ld, pageMeta } from "@/lib/meta";
 import { exploded, linesFrom, stack } from "@/lib/iso";
 import { Icon } from "@/components/icon";
 
@@ -16,7 +17,11 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const r = RULE_BY_ID.get((await params).id);
-  return r ? { title: r.title, description: r.why } : {};
+  if (!r) return {};
+  const text = `${r.why} ${r.fix}`.replace(/`([^`]+)`/g, "$1");
+  const description = text.length > 300 ? `${text.slice(0, 297).replace(/\s+\S*$/, "")}…` : text;
+  const meta = pageMeta({ title: r.title, description, path: `/rules/${r.id}`, type: "article" });
+  return { ...meta, keywords: [r.id, r.title, CATEGORIES[r.category], "code review rule", "redline"] };
 }
 
 const DETECT_ICON: Record<string, string> = { pattern: "magnifying-glass", change: "stack" };
@@ -31,8 +36,29 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
   const prev = RULES[i - 1];
   const next = RULES[i + 1];
   const sample = r.message;
+  const url = `${SITE}/rules/${r.id}`;
+  const articleLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle", "@id": `${url}#rule`, headline: r.title, description: r.why, url, inLanguage: "en",
+        about: CATEGORIES[r.category], articleSection: CATEGORIES[r.category], keywords: [r.id, CATEGORIES[r.category]].join(", "),
+        isPartOf: { "@id": `${SITE}/#site` }, mainEntityOfPage: url,
+        hasPart: [{ "@type": "SoftwareSourceCode", name: "Flagged", text: r.bad, programmingLanguage: r.lang }, { "@type": "SoftwareSourceCode", name: "Better", text: r.good, programmingLanguage: r.lang }],
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "redline", item: `${SITE}/` },
+          { "@type": "ListItem", position: 2, name: "Rules", item: `${SITE}/rules` },
+          { "@type": "ListItem", position: 3, name: r.title, item: url },
+        ],
+      },
+    ],
+  };
   return (
     <main className="rule-page comic-page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={ld(articleLd)} />
       <section className="panel-c shade p-title">
         <h1 className="giant md">{r.title}</h1>
         <div className="meta-row">

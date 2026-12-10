@@ -4,8 +4,9 @@ import { WaysIn } from "@/components/figures";
 import { PageHead, PillNav } from "@/components/page-head";
 import type { ReactNode } from "react";
 import { REPO, RULES, SITE, TEMPLATES } from "@/lib/data";
+import { pageMeta } from "@/lib/meta";
 
-export const metadata: Metadata = { title: "Docs", description: "How to use redline: the web app, the CLI, the API, configs, your own rules, and agent surfaces." };
+export const metadata: Metadata = pageMeta({ title: "Docs", description: "How to use redline: the web app, the CLI, the JSON API, configs, writing your own rules, and the surfaces built for coding agents.", path: "/docs" });
 
 const SECTIONS: [string, string][] = [
   ["start", "Start a review"], ["viewer", "Reading a review"], ["keys", "Keyboard"], ["export", "Exports"], ["cli", "CLI"],
@@ -216,11 +217,12 @@ export default function Docs() {
 
       <Panel id="agents" title="Agents" span={4}>
         <ul>
-          <li><Link href="/llms.txt">/llms.txt</Link> describes redline and links every rule, for models that read the web.</li>
+          <li><Link href="/llms.txt">/llms.txt</Link> describes redline and links every rule, for models that read the web. <Link href="/llms-full.txt">/llms-full.txt</Link> is the same with every rule written out in full.</li>
           <li><Link href="/rules.json">/rules.json</Link> is every rule as data: id, severity, languages, why, fix, flagged and clean examples, sources.</li>
           <li>Each <Link href="/rules">rule page</Link> is a stable link an agent can cite when it explains a finding.</li>
           <li>The <a href="#api">API</a> and <code>redline check</code> give agents a review step they can run after every edit.</li>
           <li>The agent prompt export turns findings into a task, under the templates above.</li>
+          <li>Coding agents working on redline itself start at <a href={`${REPO}/blob/main/AGENTS.md`}>AGENTS.md</a>.</li>
         </ul>
 
       </Panel>

@@ -1,14 +1,48 @@
+<p align="center">
+  <a href="https://redline.kevinliu.studio"><img src="docs/card-home.png" alt="redline: drop a diff, read the redline" width="820"></a>
+</p>
+
+<p align="center">
+  <a href="https://redline.kevinliu.studio">Website</a> ·
+  <a href="https://redline.kevinliu.studio/review?demo">Live demo</a> ·
+  <a href="https://redline.kevinliu.studio/rules">Rules</a> ·
+  <a href="https://redline.kevinliu.studio/docs">Docs</a> ·
+  <a href="https://redline.kevinliu.studio/llms.txt">llms.txt</a>
+</p>
+
 # redline
 
-redline reviews a diff the way a careful reviewer would. It shows each changed file in full with the old lines folded in place, marks the exact characters a rule flagged, and writes each flag as a comment that says what is wrong, why it matters and what to do instead.
+redline is open source code review that explains itself. Drop in a pull request or a diff and it shows every changed file in full, marks the exact characters a rule flagged, and writes each flag as a comment: what is wrong, why it matters, and what to do instead.
 
-![redline on the synthetic demo](docs/screenshot.png)
+It ships 148 rules drawn from what people complain about in AI-written code and from the classic code smells: swallowed errors, `as any`, comments that narrate the edit, placeholder code, tests that mock the thing they test, sequential awaits, N+1 loops, whole-row reads, string-built SQL, and the marks of generated UI. Every rule cites its sources in [docs/research.md](docs/research.md).
 
-It ships 148 rules drawn from what people complain about in AI-written code and from the classic code smells: swallowed errors, `as any`, comments that narrate the edit, placeholder code, tests that mock the thing they test, sequential awaits, N+1 loops, whole-row reads, string-built SQL, and the marks of generated UI, from template purple to fake status badges. Every rule cites the row of [docs/research.md](docs/research.md) it comes from, and [docs/rules.md](docs/rules.md) lists them all.
+![The redline review screen: whole files with flagged lines and comments under them, findings on the right](docs/screenshot.png)
 
-**Try it at https://redline.kevinliu.studio**: paste or drag a GitHub pull request link, drop a `.diff` or `.patch` file, or paste a diff. Every rule has its own page at [/rules](https://redline.kevinliu.studio/rules), and the [docs](https://redline.kevinliu.studio/docs) cover the web app, CLI, API and agent surfaces.
+Three ways to run it, one engine behind all of them:
 
-The CLI writes the same review as a static site. Open it from disk or serve the folder. It needs no server, no account and no network.
+- **In the browser** at [redline.kevinliu.studio](https://redline.kevinliu.studio): paste or drag a GitHub pull request link, drop a `.diff` or `.patch`, or paste a diff. The review stays in your browser.
+- **From the command line**: `redline check` prints findings and fails a build at the severity you pick; `redline build` writes the review as a static site that opens from disk with no server, account or network.
+- **Over HTTP**: `POST /api/analyze` with a diff returns findings as JSON and stores nothing.
+
+## What it catches
+
+<p align="center"><img src="docs/card-rules.png" alt="148 rules across 11 categories" width="720"></p>
+
+| Category | Rules | For example |
+| --- | --: | --- |
+| AI tells | 19 | Placeholder instead of code, Stubbed implementation |
+| Error handling | 19 | Rejection swallowed, Empty catch |
+| Type safety | 12 | Double cast, `is` with a literal |
+| Tests and CI | 16 | Focused test, Assertion that can't fail |
+| Performance | 12 | Reads whole rows, Reads one key out of a JSON column |
+| Security | 22 | Invisible character, Secret in source |
+| Design | 19 | New dependency, Environment read deep in code |
+| Async | 5 | async callback in forEach, async Promise executor |
+| React | 5 | Index as React key, New object as context value |
+| UI smells | 11 | Template purple, Decorative gradient |
+| Hygiene | 8 | Merge conflict marker |
+
+Each rule has its own page at [/rules](https://redline.kevinliu.studio/rules) with the flagged and better example, and [docs/rules.md](docs/rules.md) lists them all.
 
 ## Install
 
@@ -97,7 +131,22 @@ A built-in rule is a `Rule` in `src/redline/rules/`. It carries its own title, m
 
 ## API and agents
 
-`POST https://redline.kevinliu.studio/api/analyze` with `{"changes": [{"diff": "..."}]}` returns findings as JSON and stores nothing. [/llms.txt](https://redline.kevinliu.studio/llms.txt) and [/rules.json](https://redline.kevinliu.studio/rules.json) describe every rule for agents. See the [API docs](https://redline.kevinliu.studio/docs#api).
+`POST https://redline.kevinliu.studio/api/analyze` with `{"changes": [{"diff": "..."}]}` returns findings as JSON and stores nothing:
+
+```bash
+curl -s https://redline.kevinliu.studio/api/analyze \
+  -H 'content-type: application/json' \
+  -d "$(jq -n --arg diff "$(git diff main...HEAD)" '{changes: [{diff: $diff}]}')"
+```
+
+For agents and the models behind them:
+
+- [/llms.txt](https://redline.kevinliu.studio/llms.txt) is the short index and [/llms-full.txt](https://redline.kevinliu.studio/llms-full.txt) has the API, the export templates and every rule written out.
+- [/rules.json](https://redline.kevinliu.studio/rules.json) is every rule as data.
+- In the viewer, **Export** writes the visible findings as an agent prompt, Markdown, or a GitHub review payload.
+- Agents working on this repository start at [AGENTS.md](AGENTS.md).
+
+See the [API docs](https://redline.kevinliu.studio/docs#api).
 
 ## Development
 
@@ -125,12 +174,13 @@ pnpm dev
 
 After changing rules, run `python scripts/sync_web.py`; tests fail when the web data is stale.
 
-The fonts are subset from Katagami with `scripts/subset_fonts.py` and the icons are built from Phosphor with `scripts/build_icons.py`. Both outputs are committed.
+The fonts are subset from Katagami with `scripts/subset_fonts.py` (and cut for the social cards with `scripts/og_fonts.py`). The interface icons are built from Phosphor with `scripts/build_icons.py`; the comic category icons are drawn by `scripts/comic_icons.py`. All outputs are committed.
 
 ## Credits
 
 - Katagami Sans and Katagami Mono, SIL Open Font License 1.1. See [src/redline/site/fonts/OFL.txt](src/redline/site/fonts/OFL.txt).
 - Phosphor Icons, MIT License, Copyright (c) 2020 Phosphor Icons.
+- [@pierre/diffs](https://www.npmjs.com/package/@pierre/diffs), Apache License 2.0, renders the diffs on the home page.
 - The research behind the rules is credited row by row in [docs/research.md](docs/research.md).
 
 ## License

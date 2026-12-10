@@ -3,6 +3,7 @@ import Link from "next/link";
 import "../globals.css";
 import { LogoMark, Wordmark } from "@/components/logo";
 import { REPO, RULES, SITE } from "@/lib/data";
+import { DESCRIPTION, KEVIN, KEYWORDS, NAME, TAGLINE, ld, pageMeta } from "@/lib/meta";
 import { mono, sans } from "@/lib/fonts";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { SiteFoot } from "./site-foot";
@@ -10,41 +11,36 @@ import { SiteNav } from "./site-nav";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: { default: "redline: code review that explains itself", template: "%s · redline" },
-  description: `Drop a pull request or a diff. redline shows every changed file in full and writes ${RULES.length} kinds of problems as comments that say what is wrong, why it matters and what to do.`,
-  openGraph: { type: "website", siteName: "redline", images: ["/screenshot.png"] },
-  twitter: { card: "summary_large_image" },
-  alternates: { types: { "text/plain": "/llms.txt", "application/json": "/rules.json" } },
+  title: { default: `${NAME}: ${TAGLINE.toLowerCase()}`, template: `%s · ${NAME}` },
+  description: DESCRIPTION,
+  applicationName: NAME,
+  keywords: KEYWORDS,
+  authors: [{ name: "Kevin Liu", url: "https://www.kevinliu.studio" }],
+  creator: "Kevin Liu",
+  publisher: "Kevin Liu",
+  category: "developer tools",
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
+  ...pageMeta({ description: DESCRIPTION, path: "/" }),
+  alternates: {
+    canonical: "/",
+    types: { "text/plain": [{ url: "/llms.txt", title: "llms.txt" }, { url: "/llms-full.txt", title: "llms-full.txt" }], "application/json": "/rules.json" },
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f7f6f3" }, { media: "(prefers-color-scheme: dark)", color: "#121211" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#e6e1d5" }, { media: "(prefers-color-scheme: dark)", color: "#0a0a09" }],
 };
 
-// The site's author: the same Person (by @id) as on www.kevinliu.studio, so search engines read one author across
-// Kevin's sites.
-const KEVIN = {
-  "@type": "Person",
-  "@id": "https://www.kevinliu.studio/#kevin",
-  name: "Kevin Liu",
-  url: "https://www.kevinliu.studio",
-  sameAs: ["https://github.com/Kevin-Liu-01", "https://x.com/kevskgs", "https://www.linkedin.com/in/kevin-liu-princeton"],
-};
-const JSON_LD = JSON.stringify({
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: "redline",
-  url: SITE,
-  author: KEVIN,
-  creator: KEVIN,
-}).replace(/</g, "\\u003c");
+// The site's author is the same Person (by @id) as on www.kevinliu.studio, so search engines read one author
+// across Kevin's sites.
+const SITE_LD = { "@context": "https://schema.org", "@type": "WebSite", "@id": `${SITE}/#site`, name: NAME, url: `${SITE}/`, description: DESCRIPTION, inLanguage: "en", author: KEVIN, creator: KEVIN, publisher: KEVIN };
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON_LD }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={ld(SITE_LD)} />
       </head>
       <body>
         <div className="sheet">

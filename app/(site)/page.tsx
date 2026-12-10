@@ -9,6 +9,7 @@ import { Intake } from "./intake";
 import { ProofScene } from "./proof-scene";
 import { DiffAreas, DiffShowcase } from "./diff-areas";
 import { heroDiffs } from "@/lib/hero-diffs";
+import { APP_LD, ld } from "@/lib/meta";
 import { Lens } from "./lens";
 import { WinBrackets } from "@/components/win-brackets";
 
@@ -64,6 +65,8 @@ function LiveWindow({ src, title, open = src }: { src: string; title: string; op
 export default async function Home() {
   const diffs = await heroDiffs();
   return (
+    <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={ld(APP_LD)} />
     <main>
       <section className="hero" data-proof-windows>
         <DiffAreas cards={diffs.cards} css={diffs.css} />
@@ -134,5 +137,6 @@ export default async function Home() {
         </nav>
       </div>
     </main>
+    </>
   );
 }
