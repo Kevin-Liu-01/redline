@@ -17,7 +17,7 @@ const narrow = () => matchMedia("(max-width: 980px)").matches;
 if (!document.getElementById("app")) {
   document.body.insertAdjacentHTML("afterbegin", `<div class="app" id="app"><aside class="side" id="side" aria-label="Changes"></aside>
     <main class="main" id="main"><header class="bar" id="bar"></header><div class="scroller" id="scroller" tabindex="-1"><div class="doc" id="doc"></div></div>
-    <canvas class="rail" id="rail" aria-label="Map of changes and flags" role="img"></canvas><div class="peek" id="peek" aria-hidden="true"></div></main><aside class="panel" id="panel" aria-label="Findings"></aside></div>
+    <canvas class="rail" id="rail" aria-label="Map of changes and flags" role="img"></canvas><div class="peek" id="peek" aria-hidden="true"></div></main><aside class="panel" id="panel" aria-label="Findings"></aside><div class="grip" id="grip-side" role="separator" aria-orientation="vertical" aria-label="Resize the changes sidebar" tabindex="0"></div><div class="grip" id="grip-panel" role="separator" aria-orientation="vertical" aria-label="Resize the findings panel" tabindex="0"></div></div>
     <div class="scrim" id="scrim"></div><dialog class="modal" id="modal"></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div><div class="tip" id="tip" role="tooltip"></div>`);
 }
 if (window.REDLINE_ICONS) document.body.insertAdjacentHTML("afterbegin", window.REDLINE_ICONS);
@@ -78,6 +78,7 @@ function prepare(d) {
 /* State */
 const S = {
   id: null, tab: "changes", view: store.get("view", "whole"), comments: store.get("comments", true), panel: store.get("panel", true),
+  sideOn: store.get("side", true), sideW: store.get("sideW", null), panelW: store.get("panelW", null),
   showOld: store.get("showOld", false), ruleOff: new Set(store.get("ruleOff", [])), sevOff: new Set(store.get("sevOff", [])),
   dismissed: store.get("dismissed", {}), reviewed: store.get("reviewed", {}), open: new Set(), expanded: new Set(), wasOpen: new Set(),
   folded: new Set(), cur: null, focusRule: null, ruleScope: "hits", dismissing: null,
@@ -86,6 +87,7 @@ if (["whole", "split", "changes"].includes(Q.get("view"))) S.view = Q.get("view"
 if (Q.get("panel") === "0") S.panel = false;
 const save = () => {
   store.set("view", S.view); store.set("comments", S.comments); store.set("panel", S.panel); store.set("showOld", S.showOld);
+  store.set("side", S.sideOn); store.set("sideW", S.sideW); store.set("panelW", S.panelW);
   store.set("ruleOff", [...S.ruleOff]); store.set("sevOff", [...S.sevOff]); store.set("dismissed", S.dismissed); store.set("reviewed", S.reviewed);
 };
 const reviewKey = (it) => `${it.id}@${it.key}`;
@@ -175,7 +177,8 @@ function renderSide() {
     }
     h += `</div>`;
   }
-  h += `<div class="side-foot"><button class="ibtn" data-act="keys" data-tip="Keyboard" data-key="?" aria-label="Keyboard shortcuts">${icon("keyboard")}</button><span>redline ${esc(M.version)} · ${esc(M.built)}</span>${M.home ? `<a class="home" href="${esc(M.home)}">New review</a>` : ""}</div>`;
+  h += `<div class="side-foot">${M.home ? `<a class="sf-new" href="${esc(M.home)}">${icon("plus")}New review</a>` : ""}
+    <div class="sf-row"><button class="sf-keys" data-act="keys" aria-label="Keyboard shortcuts">${icon("keyboard")}Shortcuts<kbd>?</kbd></button><span class="sf-ver">v${esc(M.version)} · ${esc(M.built)}</span></div></div>`;
   side.innerHTML = h;
   slideSegs(side);
 }
@@ -931,6 +934,69 @@ function rerenderNote(fid) {
   if (el && f) { el.outerHTML = noteHTML(f); drawRail(); } else renderDoc();
 }
 $("#scrim").addEventListener("click", closeDrawers);
+
+/*
+ * Sidebars. Drag the edge between a sidebar and the code to resize it, drag it nearly shut to close it, and drag
+ * it back out to open it again. Double-click an edge to put that sidebar back to its first width. Arrow keys work
+ * on a focused edge.
+ */
+const WIDTHS = { side: { min: 200, max: 520, def: 280 }, panel: { min: 260, max: 640, def: 360 } };
+function applyWidths() {
+  const st = document.documentElement.style;
+  if (S.sideW) st.setProperty("--side", `${S.sideW}px`); else st.removeProperty("--side");
+  if (S.panelW) st.setProperty("--panel", `${S.panelW}px`); else st.removeProperty("--panel");
+  $("#app").classList.toggle("no-side", !S.sideOn);
+  $("#app").classList.toggle("no-panel", !S.panel || S.tab === "rules");
+}
+for (const grip of document.querySelectorAll(".grip")) {
+  const which = grip.id === "grip-side" ? "side" : "panel";
+  const lim = WIDTHS[which];
+  const dir = which === "side" ? 1 : -1;  // dragging right widens the side and narrows the panel
+  const isOpen = () => (which === "side" ? S.sideOn : S.panel);
+  const setW = (w) => {
+    const open = w >= lim.min * 0.55;
+    const was = isOpen();
+    if (which === "side") { S.sideOn = open; if (open) S.sideW = Math.round(Math.min(lim.max, Math.max(lim.min, w))); }
+    else { S.panel = open; if (open) S.panelW = Math.round(Math.min(lim.max, Math.max(lim.min, w))); }
+    applyWidths();
+    if (was !== open && which === "panel") renderBar();
+  };
+  const current = () => (isOpen() ? (which === "side" ? $("#side") : $("#panel")).getBoundingClientRect().width : 0);
+  let x0 = 0, w0 = 0, raf = 0, nx = 0;
+  grip.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    x0 = e.clientX; w0 = current();
+    grip.setPointerCapture(e.pointerId); grip.classList.add("on"); document.documentElement.classList.add("resizing");
+  });
+  grip.addEventListener("pointermove", (e) => {
+    if (!grip.classList.contains("on")) return;
+    nx = e.clientX;
+    raf ||= requestAnimationFrame(() => { raf = 0; setW(w0 + (nx - x0) * dir); });
+  });
+  const end = () => {
+    if (!grip.classList.contains("on")) return;
+    grip.classList.remove("on"); grip.blur(); document.documentElement.classList.remove("resizing"); save(); drawRail();
+  };
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
+  grip.addEventListener("dblclick", () => {
+    if (which === "side") { S.sideW = null; S.sideOn = true; } else { S.panelW = null; S.panel = true; }
+    applyWidths(); renderBar(); save(); drawRail();
+  });
+  grip.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 64 : 16;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault(); e.stopPropagation();
+      const w = isOpen() ? current() : 0;
+      setW(Math.max(isOpen() ? lim.min : lim.def, w + (e.key === "ArrowRight" ? step : -step) * dir)); save(); drawRail();
+    } else if (e.key === "Enter") {
+      e.preventDefault(); e.stopPropagation();
+      setW(isOpen() ? 0 : (which === "side" ? S.sideW : S.panelW) || lim.def); save(); drawRail();
+    }
+  });
+}
+applyWidths();
 $("#scroller").addEventListener("scroll", () => drawRail(false), { passive: true });
 addEventListener("resize", () => { syncView(); drawRail(); });
 new ResizeObserver(() => { syncView(); drawRail(); }).observe($("#scroller"));
