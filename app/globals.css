@@ -332,7 +332,7 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .mark:hover .lm-tile { transform: rotate(-11deg); }
 .lm-r { fill: var(--cap-ink); }
 .lm-line { fill: var(--red); }
-.wordmark { display: block; height: 22px; width: auto; aspect-ratio: 101 / 28; overflow: visible; color: var(--ink); }
+.wordmark { display: block; height: 22px; width: auto; aspect-ratio: 92 / 28; overflow: visible; color: var(--ink); }
 .wm-i { fill: var(--red); }
 .wm-dot { transform-box: fill-box; transform-origin: 50% 50%; transform: rotate(-12deg); transition: transform 260ms var(--ease); }
 .mark:hover .wm-dot { transform: rotate(-28deg) translateY(-1.5px); }
