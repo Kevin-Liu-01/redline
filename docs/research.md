@@ -175,6 +175,7 @@ Each row in this file is one anti-pattern: a complaint people make about AI-writ
 | `unjustified-lazy-import` | Imports inside functions with no cycle or cost reason | They hide what the module depends on. | not yet | [AI code audit taxonomy](https://kenrinzero.github.io/ai-code-audit-taxonomy/), [Deslopping AI code](https://www.anaconda.com/blog/deslopping-ai-code) |
 | `runtime-monkeypatch` | Shipped code that patches other modules at runtime | Behavior depends on import order and hidden mutation. | not yet | `owner's code bar` |
 | `rename-misses-callers` | A rename or removal without a whole-tree search | Tests, scripts and docs that use the old name break after merge. | not yet | `skill: code-review` |
+| `schema-without-migration` | A column added to a `CREATE TABLE IF NOT EXISTS` statement with no `ALTER TABLE` for it | The statement is skipped when the table exists, so only new databases get the column, and tests that build a fresh schema never see the gap. | `column-without-migration` | [PostgreSQL: CREATE TABLE, IF NOT EXISTS](https://www.postgresql.org/docs/current/sql-createtable.html), [SQLite: CREATE TABLE](https://www.sqlite.org/lang_createtable.html) |
 | `temporary-without-deletion-point` | "Temporary" or "for now" workarounds with no issue link or end condition | Temporary code with no owner becomes permanent. | `temporary-code` | `skill: no-sus-code-doctor`, `owner's code bar` |
 
 ## Async

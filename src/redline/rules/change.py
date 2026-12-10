@@ -83,6 +83,53 @@ def assertions_removed(files: list[FileContext]) -> dict[str, list[Finding]]:
     return found
 
 
+_CREATE_IF_NOT_EXISTS = re.compile(r"\bcreate\s+table\s+if\s+not\s+exists\s+(?:[\w\"`\[\]]+\.)?[\"`\[]?(\w+)[\"`\]]?\s*\(", re.I)
+_ALTER_ADD = re.compile(
+    r"\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:[\w\"`\[\]]+\.)?[\"`\[]?(\w+)[\"`\]]?\s+"
+    r"add\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?[\"`\[]?(\w+)",
+    re.I,
+)
+_LEADING_NAME = re.compile(r"\s*[\"`\[]?(\w+)")
+_NOT_A_COLUMN = {"primary", "unique", "constraint", "foreign", "check", "exclude", "key", "index"}
+
+
+def column_without_migration(files: list[FileContext]) -> dict[str, list[Finding]]:
+    """A column added inside a `CREATE TABLE IF NOT EXISTS` the change did not create, with no `ALTER TABLE` for it."""
+    found: dict[str, list[Finding]] = {}
+    migrated = {(t.lower(), c.lower()) for f in files for t, c in _ALTER_ADD.findall(f.text)}
+    for ctx in files:
+        if ctx.lang not in ("sql", "py", "ts", "c") or ctx.is_test:
+            continue
+        # A line that only gained a comma or a constraint names a column the old text had.
+        edited = {c.group(1).lower() for c in map(_LEADING_NAME.match, ctx.deleted) if c}
+        for m in _CREATE_IF_NOT_EXISTS.finditer(ctx.text):
+            first = ctx.text.count("\n", 0, m.start()) + 1
+            if first in ctx.added:
+                continue  # the change writes the statement itself: the table is new
+            depth, end = 0, m.end() - 1
+            while end < len(ctx.text):
+                depth += (ctx.text[end] == "(") - (ctx.text[end] == ")")
+                if depth == 0:
+                    break
+                end += 1
+            last = ctx.text.count("\n", 0, end) + 1
+            for n in range(first + 1, last + 1):
+                if n not in ctx.added:
+                    continue
+                text = ctx.lines[n - 1]
+                col = _LEADING_NAME.match(text)
+                if not col or text.lstrip().startswith("--") or col.group(1).lower() in _NOT_A_COLUMN | edited:
+                    continue
+                if (m.group(1).lower(), col.group(1).lower()) in migrated:
+                    continue
+                found.setdefault(ctx.path, []).append(Finding(
+                    "column-without-migration", n, [col.span(1)],
+                    f"`{col.group(1)}` is added to `CREATE TABLE IF NOT EXISTS {m.group(1)}`, which does nothing on a database that already has the table. "
+                    f"Add it with `ALTER TABLE {m.group(1)} ADD COLUMN` too.",
+                ))
+    return found
+
+
 RULES: list[Rule] = [
     Rule(
         id="duplicate-block", title="Duplicated block", severity="medium", category="design", research="duplicate-block", languages=("ts", "py", "c"), scope="prod",
@@ -101,5 +148,15 @@ RULES: list[Rule] = [
         fix="Keep the assertion and fix the code, or explain in the PR why the behavior changed.",
         bad="- expect(total).toBe(42);\n+ // flaky, removed", good="expect(total).toBe(42);",
         hits=(), clean=(),
+    ),
+    Rule(
+        id="column-without-migration", title="Column added with no migration", severity="high", category="design", research="schema-without-migration",
+        languages=("sql", "py", "ts", "c"), scope="prod", change_check=column_without_migration,
+        message="`plan` is added to `CREATE TABLE IF NOT EXISTS accounts`, which does nothing on a database that already has the table. Add it with `ALTER TABLE accounts ADD COLUMN` too.",
+        why="`CREATE TABLE IF NOT EXISTS` is skipped when the table exists, so a column added there reaches only new databases. Every database created before the change keeps the old shape and queries on the column fail, while tests that build a fresh schema stay green.",
+        fix="Add the column with `ALTER TABLE ... ADD COLUMN` in a migration that runs on existing databases, and run it once against a database created before the change.",
+        bad="CREATE TABLE IF NOT EXISTS accounts (\n  id TEXT PRIMARY KEY,\n+ plan TEXT NOT NULL DEFAULT 'free'\n);",
+        good="CREATE TABLE IF NOT EXISTS accounts (\n  id TEXT PRIMARY KEY,\n  plan TEXT NOT NULL DEFAULT 'free'\n);\nALTER TABLE accounts ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'free';",
+        example_lang="sql", hits=(), clean=(),
     ),
 ]

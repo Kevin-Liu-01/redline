@@ -18,7 +18,7 @@
 
 # redline
 
-redline is a superpowered diff viewer that lints for bad AI antipatterns. It shows your change as whole files, then reads it the way a senior engineer would, spotting on sight the query inside a loop, the catch that swallows the error, the test that mocks the code it tests and the `as any` an agent left behind. That judgment is written down as 148 rules, and every flag says what is wrong, why it matters and what to write instead.
+redline is a superpowered diff viewer that lints for bad AI antipatterns. It shows your change as whole files, then reads it the way a senior engineer would, spotting on sight the query inside a loop, the catch that swallows the error, the test that mocks the code it tests and the `as any` an agent left behind. That judgment is written down as 149 rules, and every flag says what is wrong, why it matters and what to write instead.
 
 The rules cover the classic code smells and what people complain about in AI-written code: swallowed errors, `as any`, comments that narrate the edit, placeholder code, tests that mock the thing they test, sequential awaits, N+1 loops, whole-row reads, string-built SQL, and the marks of generated UI. Every rule cites its sources in [docs/research.md](docs/research.md).
 
@@ -45,7 +45,7 @@ Three ways to run it, one engine behind all of them:
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/card-rules-dark.png">
-    <img src="docs/card-rules.png" alt="148 antipatterns across 11 categories" width="720">
+    <img src="docs/card-rules.png" alt="149 antipatterns across 11 categories" width="720">
   </picture>
 </p>
 

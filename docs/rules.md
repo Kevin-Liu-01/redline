@@ -1,6 +1,6 @@
 # Rules
 
-redline ships 148 rules. Each one explains itself inline; this page lists them all.
+redline ships 149 rules. Each one explains itself inline; this page lists them all.
 
 ## AI tells
 
@@ -136,6 +136,7 @@ redline ships 148 rules. Each one explains itself inline; this page lists them a
 
 | id | rule | severity | languages | why |
 |---|---|---|---|---|
+| `column-without-migration` | Column added with no migration | high | sql, py, ts, c (prod code) | `CREATE TABLE IF NOT EXISTS` is skipped when the table exists, so a column added there reaches only new databases. Every database created before the change keeps the old shape and queries on the column fail, while tests that build a fresh schema stay green. |
 | `compat-shim` | Compatibility shim | medium | any | Compatibility layers and legacy aliases mean every reader has to learn both paths, and the old one never gets deleted. |
 | `deep-nesting` | Deep nesting | medium | ts, py | Every nested `if` or loop is another condition to keep in mind. Past three or four, readers lose track of which case they're in. |
 | `duplicate-block` | Duplicated block | medium | ts, py, c (prod code) | Copy-pasted code drifts: a fix lands in one copy and not the other. Models duplicate rather than find the existing helper. |
