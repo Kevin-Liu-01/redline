@@ -16,15 +16,21 @@ const narrow = () => matchMedia("(max-width: 980px)").matches;
 if (!document.getElementById("app")) {
   document.body.insertAdjacentHTML("afterbegin", `<div class="app" id="app"><aside class="side" id="side" aria-label="Changes"></aside>
     <main class="main" id="main"><header class="bar" id="bar"></header><div class="scroller" id="scroller" tabindex="-1"><div class="doc" id="doc"></div></div>
-    <canvas class="rail" id="rail" aria-label="Map of changes and flags" role="img"></canvas></main><aside class="panel" id="panel" aria-label="Findings"></aside></div>
-    <div class="scrim" id="scrim"></div><dialog class="modal" id="modal"></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div>`);
+    <canvas class="rail" id="rail" aria-label="Map of changes and flags" role="img"></canvas><div class="peek" id="peek" aria-hidden="true"></div></main><aside class="panel" id="panel" aria-label="Findings"></aside></div>
+    <div class="scrim" id="scrim"></div><dialog class="modal" id="modal"></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div><div class="tip" id="tip" role="tooltip"></div>`);
 }
 if (window.REDLINE_ICONS) document.body.insertAdjacentHTML("afterbegin", window.REDLINE_ICONS);
 
+/* Embeds (the site's home page) set the starting state in the URL and never read or write this browser's saved state:
+   ?embed&view=split|whole|changes&panel=0&tab=rules&rule=<id>&explain=<rule>&export=agent|markdown|github */
+const Q = new URLSearchParams(location.search);
+const EMBED = Q.has("embed");
+if (EMBED) document.documentElement.classList.add("embed");
+
 /* Storage: per-viewer conveniences only. */
 const store = {
-  get(k, d) { try { const v = localStorage.getItem("rl:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem("rl:" + k, JSON.stringify(v)); } catch { /* private mode */ } },
+  get(k, d) { if (EMBED) return d; try { const v = localStorage.getItem("rl:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { if (EMBED) return; try { localStorage.setItem("rl:" + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 
 /* Change data arrives as data/<id>.js calling redline.load(...), which also works from file://. */
@@ -75,6 +81,8 @@ const S = {
   dismissed: store.get("dismissed", {}), reviewed: store.get("reviewed", {}), open: new Set(), expanded: new Set(), wasOpen: new Set(),
   folded: new Set(), cur: null, focusRule: null, ruleScope: "hits", dismissing: null,
 };
+if (["whole", "split", "changes"].includes(Q.get("view"))) S.view = Q.get("view");
+if (Q.get("panel") === "0") S.panel = false;
 const save = () => {
   store.set("view", S.view); store.set("comments", S.comments); store.set("panel", S.panel); store.set("showOld", S.showOld);
   store.set("ruleOff", [...S.ruleOff]); store.set("sevOff", [...S.sevOff]); store.set("dismissed", S.dismissed); store.set("reviewed", S.reviewed);
@@ -139,9 +147,9 @@ function itemCount(it) { let n = 0; for (const [rule, c] of Object.entries(it.co
 function renderSide() {
   const side = $("#side");
   let h = `<div class="brand"><span class="mark">${LOGO}${esc(M.title)}</span>
-    <button class="ibtn" data-act="skin" title="Skin: ${skinName()} (s)" aria-label="Next skin, now ${skinName()}">${icon("palette")}</button>
-    <button class="ibtn" data-act="theme" title="Theme (t)" aria-label="Toggle theme">${icon(isDark() ? "sun" : "moon")}</button></div>
-    <div class="tabs" role="tablist"><button class="tab ${S.tab === "changes" ? "on" : ""}" data-act="tab" data-tab="changes" role="tab">${icon("git-pull-request", "sm")}Changes</button>
+    <button class="ibtn" data-act="skin" data-tip="Skin: ${skinName()}" data-key="s" aria-label="Next skin, now ${skinName()}">${icon("palette")}</button>
+    <button class="ibtn" data-act="theme" data-tip="Theme" data-key="t" aria-label="Toggle theme">${icon(isDark() ? "sun" : "moon")}</button></div>
+    <div class="tabs" role="tablist" data-seg="tab"><i class="seg-hl"></i><button class="tab ${S.tab === "changes" ? "on" : ""}" data-act="tab" data-tab="changes" role="tab">${icon("git-pull-request", "sm")}Changes</button>
     <button class="tab ${S.tab === "rules" ? "on" : ""}" data-act="tab" data-tab="rules" role="tab">${icon("list-checks", "sm")}Rules</button></div>`;
   if (S.tab === "changes") {
     for (const g of M.groups) {
@@ -149,7 +157,7 @@ function renderSide() {
       h += `<div class="group"><h2><span>${esc(g.name)}</span><span class="num">${done}/${g.items.length}</span></h2>`;
       for (const it of g.items) {
         const n = itemCount(it), dn = !!S.reviewed[reviewKey(it)], sel = it.id === S.id;
-        h += `<div class="item ${sel ? "sel" : ""} ${dn ? "done" : ""}" data-act="open" data-id="${esc(it.id)}" title="${esc(it.title)}">
+        h += `<div class="item ${sel ? "sel" : ""} ${dn ? "done" : ""}" data-act="open" data-id="${esc(it.id)}" data-tip="${esc(it.title)}">
           <button class="check" data-act="review" data-id="${esc(it.id)}" aria-label="${dn ? "Mark unreviewed" : "Mark reviewed"}">${icon(dn ? "check-circle" : "circle", "sm")}</button>
           <span class="t">${it.number ? `<b>#${it.number}</b>` : ""}${esc(it.title)}</span><span class="count ${n ? "hot" : ""}">${n}</span></div>`;
         if (sel && DATA[it.id]) h += treeHTML(DATA[it.id]);
@@ -166,8 +174,9 @@ function renderSide() {
     }
     h += `</div>`;
   }
-  h += `<div class="side-foot"><button class="ibtn" data-act="keys" title="Keyboard (?)" aria-label="Keyboard shortcuts">${icon("keyboard")}</button><span>redline ${esc(M.version)} · ${esc(M.built)}</span>${M.home ? `<a class="home" href="${esc(M.home)}">New review</a>` : ""}</div>`;
+  h += `<div class="side-foot"><button class="ibtn" data-act="keys" data-tip="Keyboard" data-key="?" aria-label="Keyboard shortcuts">${icon("keyboard")}</button><span>redline ${esc(M.version)} · ${esc(M.built)}</span>${M.home ? `<a class="home" href="${esc(M.home)}">New review</a>` : ""}</div>`;
   side.innerHTML = h;
+  slideSegs(side);
 }
 function ruleTotals() { const t = {}; for (const it of ITEMS) for (const [k, v] of Object.entries(it.counts)) t[k] = (t[k] || 0) + v; return t; }
 function treeHTML(d) {
@@ -177,8 +186,8 @@ function treeHTML(d) {
     const size = Math.max(1, f.add + f.del);
     const pct = Math.min(100, Math.round((n / size) * 400));
     const parts = f.path.split("/"), name = parts.pop();
-    h += `<div class="node ${f.generated ? "gen" : ""}" data-act="file" data-f="${f.idx}" title="${esc(f.path)}"><span class="p"><span>${parts.length ? esc(parts.join("/")) + "/" : ""}<b>${esc(name)}</b></span></span>
-      <span class="density" title="${n} flags in ${f.add} added lines">${n ? `<i style="width:${Math.max(8, pct)}%"></i>` : ""}</span></div>`;
+    h += `<div class="node ${f.generated ? "gen" : ""}" data-act="file" data-f="${f.idx}" data-tip="${esc(f.path)}"><span class="p"><span>${parts.length ? esc(parts.join("/")) + "/" : ""}<b>${esc(name)}</b></span></span>
+      <span class="density" data-tip="${n} flags in ${f.add} added lines">${n ? `<i style="width:${Math.max(8, pct)}%"></i>` : ""}</span></div>`;
   }
   return h + `</div>`;
 }
@@ -190,6 +199,7 @@ function renderBar() {
     const r = S.focusRule && RULES[S.focusRule];
     bar.innerHTML = `<button class="ibtn menu" data-act="side" aria-label="Changes">${icon("list")}</button><h1><span class="tt">${r ? esc(r.title) : "Rules across every change"}</span></h1>
       <div class="tools"><button class="btn" data-act="export">${icon("export", "sm")}<span class="lbl-wide">Export</span></button></div>`;
+    slideSegs(bar);
     return;
   }
   const it = ITEMS.find((x) => x.id === S.id);
@@ -198,19 +208,20 @@ function renderBar() {
   const n = d ? d.findings.filter(shown).length : itemCount(it);
   const dn = !!S.reviewed[reviewKey(it)];
   bar.innerHTML = `<button class="ibtn menu" data-act="side" aria-label="Changes">${icon("list")}</button>
-    <h1><span class="tt">${esc(it.title)}</span>${it.url ? `<a href="${esc(it.url)}/files" target="_blank" rel="noopener noreferrer" title="Open on GitHub">${it.number ? "#" + it.number : icon("arrow-square-out", "sm")}</a>` : ""}</h1>
+    <h1><span class="tt">${esc(it.title)}</span>${it.url ? `<a href="${esc(it.url)}/files" target="_blank" rel="noopener noreferrer" data-tip="Open on GitHub">${it.number ? "#" + it.number : icon("arrow-square-out", "sm")}</a>` : ""}</h1>
     <div class="meta"><span class="refs">${esc(it.base)} ← ${esc(it.head)}</span><span class="num"><span class="plus">+${it.add}</span> <span class="minus">−${it.del}</span></span><span class="num">${it.files} files</span></div>
     <div class="tools">
-      <div class="seg" role="radiogroup" aria-label="View">
-        <button class="${S.view === "whole" ? "on" : ""}" data-act="view" data-v="whole" title="Whole files (v)">${icon("file-text", "sm")}<span class="lbl-wide">Whole</span></button>
-        <button class="${S.view === "split" ? "on" : ""}" data-act="view" data-v="split" title="Side by side (v)">${icon("columns", "sm")}<span class="lbl-wide">Split</span></button>
-        <button class="${S.view === "changes" ? "on" : ""}" data-act="view" data-v="changes" title="Changes only (v)">${icon("rows", "sm")}<span class="lbl-wide">Diff</span></button>
+      <div class="seg" role="radiogroup" aria-label="View" data-seg="view"><i class="seg-hl"></i>
+        <button class="${S.view === "whole" ? "on" : ""}" data-act="view" data-v="whole" data-tip="Whole files" data-key="v">${icon("file-text", "sm")}<span class="lbl-wide">Whole</span></button>
+        <button class="${S.view === "split" ? "on" : ""}" data-act="view" data-v="split" data-tip="Side by side" data-key="v">${icon("columns", "sm")}<span class="lbl-wide">Split</span></button>
+        <button class="${S.view === "changes" ? "on" : ""}" data-act="view" data-v="changes" data-tip="Changes only" data-key="v">${icon("rows", "sm")}<span class="lbl-wide">Diff</span></button>
       </div>
-      <button class="ibtn ${S.comments ? "on" : ""}" data-act="comments" title="Comments (c)" aria-label="Toggle inline comments" aria-pressed="${S.comments}">${icon("chat-circle-text")}</button>
-      <button class="ibtn ${dn ? "on" : ""}" data-act="review" data-id="${esc(it.id)}" title="Reviewed (x)" aria-label="Mark reviewed" aria-pressed="${dn}">${icon(dn ? "check-circle" : "circle")}</button>
-      <button class="btn" data-act="panel" title="Findings (f)" aria-pressed="${panelOpen()}"><span class="sev high"></span><span class="num">${n}</span></button>
-      <button class="btn primary" data-act="export" title="Export (e)">${icon("export", "sm")}<span class="lbl-wide">Export</span></button>
+      <button class="ibtn ${S.comments ? "on" : ""}" data-act="comments" data-tip="Comments" data-key="c" aria-label="Toggle inline comments" aria-pressed="${S.comments}">${icon("chat-circle-text")}</button>
+      <button class="ibtn ${dn ? "on" : ""}" data-act="review" data-id="${esc(it.id)}" data-tip="Reviewed" data-key="x" aria-label="Mark reviewed" aria-pressed="${dn}">${icon(dn ? "check-circle" : "circle")}</button>
+      <button class="btn" data-act="panel" data-tip="Findings" data-key="f" aria-pressed="${panelOpen()}"><span class="sev high"></span><span class="num pos">${posText(n)}</span></button>
+      <button class="btn primary" data-act="export" data-tip="Export" data-key="e">${icon("export", "sm")}<span class="lbl-wide">Export</span></button>
     </div>`;
+  slideSegs(bar);
 }
 function panelOpen() { return narrow() ? document.getElementById("app").classList.contains("panel-open") : S.panel; }
 
@@ -221,9 +232,9 @@ function noteHTML(f) {
   const r = f.r, open = S.open.has(f.fid), dis = S.dismissed[f.fid];
   let h = `<div class="nf ${f.added ? "" : "off"}" data-fid="${esc(f.fid)}" id="n-${esc(f.fid)}"><div class="note-h"><span class="sev ${r.severity}"></span>
     <p><b>${esc(r.title)}.</b> ${md(f.msg)}${f.added ? "" : ` <span class="tag">existing</span>`}</p>
-    <span class="acts"><button class="ibtn" data-act="explain" title="Why and how to fix" aria-label="Explain" aria-expanded="${open}">${icon("lightbulb", "sm")}</button>
-    <button class="ibtn" data-act="mute" title="Hide this rule" aria-label="Hide rule">${icon("eye-slash", "sm")}</button>
-    <button class="ibtn" data-act="dismiss" title="Dismiss (d)" aria-label="Dismiss">${icon(dis ? "arrow-counter-clockwise" : "x", "sm")}</button></span></div>`;
+    <span class="acts"><button class="ibtn" data-act="explain" data-tip="Why and how to fix" aria-label="Explain" aria-expanded="${open}">${icon("lightbulb", "sm")}</button>
+    <button class="ibtn" data-act="mute" data-tip="Hide this rule" aria-label="Hide rule">${icon("eye-slash", "sm")}</button>
+    <button class="ibtn" data-act="dismiss" data-tip="Dismiss" data-key="d" aria-label="Dismiss">${icon(dis ? "arrow-counter-clockwise" : "x", "sm")}</button></span></div>`;
   if (open) h += `<div class="more"><div><b>Why.</b> ${md(r.why)}</div><div><b>Fix.</b> ${md(r.fix)}</div>${r.bad ? `<div class="ex"><pre class="bad">${esc(r.bad)}</pre><pre class="good">${esc(r.good)}</pre></div>` : ""}</div>`;
   if (S.dismissing === f.fid) h += `<form class="dismiss-form" data-fid="${esc(f.fid)}"><input name="reason" placeholder="Reason" aria-label="Reason for dismissing" autocomplete="off"><button class="btn" type="submit">Dismiss</button></form>`;
   return h + `</div>`;
@@ -275,7 +286,7 @@ function wasHTML(f, at, rows) {
   const key = `${f.idx}:${at}`;
   if (!S.wasOpen.has(key)) {
     const first = rows.find(([, t]) => t.trim()) || rows[0];
-    return `<div class="was" data-act="was" data-key="${key}" title="Show the removed lines"><span class="lbl">was</span><span class="num">${rows.length}</span><span class="prev">${esc((first[1] || "").trim())}</span></div>`;
+    return `<div class="was" data-act="was" data-key="${key}" data-tip="Show the removed lines"><span class="lbl">was</span><span class="num">${rows.length}</span><span class="prev">${esc((first[1] || "").trim())}</span></div>`;
   }
   return `<div data-act="was" data-key="${key}">` + rows.map(([o, t]) => `<div class="r del"><span class="ln num">${o}</span><span class="c">${lineHTML(t, f.lang, [])}</span></div>`).join("") + `</div>`;
 }
@@ -397,7 +408,7 @@ function renderPanel() {
   const oldCount = all.filter((f) => !f.added).length;
   let h = `<div class="panel-h"><h2>Findings</h2><button class="ibtn" data-act="panel" aria-label="Close findings">${icon("x")}</button></div>
     <div class="filters"><div class="chips">${SEVS.map((s) => `<button class="chip ${S.sevOff.has(s) ? "off" : ""}" data-act="sev" data-v="${s}" aria-pressed="${!S.sevOff.has(s)}"><span class="sev ${s}"></span>${s[0].toUpperCase() + s.slice(1)}<span class="n">${sevCount(s)}</span></button>`).join("")}
-    ${oldCount ? `<button class="chip ${S.showOld ? "" : "off"}" data-act="old" aria-pressed="${S.showOld}" title="Flags on lines this change did not touch">${icon("clock-counter-clockwise", "sm")}Existing<span class="n">${oldCount}</span></button>` : ""}</div></div>`;
+    ${oldCount ? `<button class="chip ${S.showOld ? "" : "off"}" data-act="old" aria-pressed="${S.showOld}" data-tip="Flags on lines this change did not touch">${icon("clock-counter-clockwise", "sm")}Existing<span class="n">${oldCount}</span></button>` : ""}</div></div>`;
   const byRule = {};
   for (const f of all) if (f.added || S.showOld) (byRule[f.rule] = byRule[f.rule] || []).push(f);
   const ids = Object.keys(byRule).sort((a, b) => SEVS.indexOf(RULES[a].severity) - SEVS.indexOf(RULES[b].severity) || byRule[b].length - byRule[a].length);
@@ -405,7 +416,7 @@ function renderPanel() {
     h += `<div class="section-h"><span>Rules</span>${S.ruleOff.size ? `<button data-act="allrules">Show all</button>` : ""}</div><div class="rules-list">`;
     for (const id of ids) {
       const off = S.ruleOff.has(id);
-      h += `<div class="rule-row ${off ? "off" : ""}"><span class="sev ${RULES[id].severity}"></span><span class="t" data-act="rulejump" data-rule="${id}" title="${esc(RULES[id].why)}">${esc(RULES[id].title)}</span><span class="n num">${byRule[id].length}</span>
+      h += `<div class="rule-row ${off ? "off" : ""}"><span class="sev ${RULES[id].severity}"></span><span class="t" data-act="rulejump" data-rule="${id}" data-tip="${esc(RULES[id].why)}">${esc(RULES[id].title)}</span><span class="n num">${byRule[id].length}</span>
         <button class="ibtn" data-act="toggle-rule" data-rule="${id}" aria-label="${off ? "Show" : "Hide"} ${esc(RULES[id].title)}" aria-pressed="${!off}">${icon(off ? "eye-slash" : "eye", "sm")}</button></div>`;
     }
     h += `</div>`;
@@ -414,7 +425,7 @@ function renderPanel() {
   h += `<div class="section-h"><span>Comments</span><span class="num">${visible.length}</span></div>`;
   let lastPath = null;
   for (const f of visible) {
-    if (f.path !== lastPath) { h += `<div class="fgroup" title="${esc(f.path)}">${esc(f.path)}</div>`; lastPath = f.path; }
+    if (f.path !== lastPath) { h += `<div class="fgroup" data-tip="${esc(f.path)}">${esc(f.path)}</div>`; lastPath = f.path; }
     h += `<div class="finding ${f.added ? "" : "old"} ${S.cur === f.fid ? "cur" : ""}" data-act="goto" data-fid="${esc(f.fid)}"><span class="sev ${f.r.severity}"></span>
       <div class="ft"><span>${esc(f.r.title)}</span><span class="where num">${f.line}</span></div><p>${md(f.msg)}</p></div>`;
   }
@@ -446,7 +457,7 @@ function drawRail(measure = true) {
     const col = (v) => css.getPropertyValue(v).trim();
     const total = Math.max(doc.scrollHeight, 1), k = hgt / total;
     if (railMeasure || !railLayer || railLayer.width !== w * dpr || railLayer.height !== hgt * dpr) {
-      railMeasure = false;
+      railMeasure = false; railRows = null;
       railLayer = railLayer || document.createElement("canvas");
       railLayer.width = w * dpr; railLayer.height = hgt * dpr;
       const g = railLayer.getContext("2d");
@@ -486,6 +497,12 @@ function railScroll(ev) {
 }
 
 /* Navigation */
+/* Scroll one box (never its ancestors, unlike scrollIntoView) so that el is in view. */
+function reveal(el, box) {
+  if (!el || !box) return;
+  const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (a.top < b.top + 56 || a.bottom > b.bottom) box.scrollTop += a.top - b.top - box.clientHeight / 3;
+}
 function visibleFindings() { const d = DATA[S.id]; return d ? d.findings.filter(shown) : []; }
 function markCurrent() {
   document.querySelectorAll(".r.cur, .finding.cur").forEach((el) => el.classList.remove("cur"));
@@ -511,10 +528,12 @@ async function goto(fid, scroll = true) {
   }
   markCurrent();
   renderPanel();
+  tickPos();
+  if (row) { row.classList.remove("land"); void row.offsetWidth; row.classList.add("land"); }
   if (scroll && row) {
     const sc = $("#scroller");
     sc.scrollTop = row.offsetTop - sc.clientHeight / 3;
-    document.querySelector(`.finding[data-fid="${CSS.escape(fid)}"]`)?.scrollIntoView({ block: "nearest" });
+    reveal(document.querySelector(`.finding[data-fid="${CSS.escape(fid)}"]`), $("#panel"));
   }
   if (narrow()) closeDrawers();
 }
@@ -531,8 +550,9 @@ function openChange(id, push = true) {
   store.set("last", id);
   const sc = $("#scroller");
   sc.scrollTop = 0;
-  if (!narrow() && !document.activeElement?.matches("input, textarea, select")) sc.focus({ preventScroll: true });
+  if (!narrow() && !EMBED && !document.activeElement?.matches("input, textarea, select")) sc.focus({ preventScroll: true });
   render();
+  const doc = $("#doc"); doc.classList.remove("enter"); void doc.offsetWidth; doc.classList.add("enter");
   loadChange(id).then(() => { if (S.id === id) { renderSide(); renderBar(); renderPanel(); } });
   if (narrow()) closeDrawers();
 }
@@ -620,20 +640,31 @@ async function renderExport() {
   const ghHint = M.repo && it?.number ? `gh api repos/${M.repo}/pulls/${it.number}/reviews --input review.json` : "Payload for the GitHub pull request review API.";
   modal.innerHTML = `<div class="modal-h"><h2>Export ${list.length} findings</h2><button class="ibtn" data-act="close" aria-label="Close">${icon("x")}</button></div>
     <div class="modal-b">
-      <div class="field"><label>Format</label><div class="seg">
+      <div class="field"><label>Format</label><div class="seg" data-seg="xf"><i class="seg-hl"></i>
         <button class="${EXPORT.format === "agent" ? "on" : ""}" data-act="xf" data-v="agent">${icon("robot", "sm")}Agent prompt</button>
         <button class="${EXPORT.format === "markdown" ? "on" : ""}" data-act="xf" data-v="markdown">${icon("markdown-logo", "sm")}Markdown</button>
         <button class="${EXPORT.format === "github" ? "on" : ""}" data-act="xf" data-v="github">${icon("github", "sm")}GitHub review</button></div></div>
       ${EXPORT.format === "agent" ? `<div class="field"><label for="tpl">Prompt</label><select id="tpl" data-act="xt">${M.templates.map((t) => `<option value="${t.id}" ${t.id === EXPORT.template ? "selected" : ""}>${esc(t.title)}</option>`).join("")}</select></div>` : ""}
-      ${S.tab === "changes" ? `<div class="field"><label>Scope</label><div class="seg"><button class="${EXPORT.scope === "change" ? "on" : ""}" data-act="xs" data-v="change">This change</button><button class="${EXPORT.scope === "all" ? "on" : ""}" data-act="xs" data-v="all">Every change</button></div></div>` : ""}
+      ${S.tab === "changes" ? `<div class="field"><label>Scope</label><div class="seg" data-seg="xs"><i class="seg-hl"></i><button class="${EXPORT.scope === "change" ? "on" : ""}" data-act="xs" data-v="change">This change</button><button class="${EXPORT.scope === "all" ? "on" : ""}" data-act="xs" data-v="all">Every change</button></div></div>` : ""}
       <textarea class="out" readonly spellcheck="false" aria-label="Export text">${esc(text)}</textarea>
     </div>
     <div class="modal-f"><span class="hint">${EXPORT.format === "github" ? `<code>${esc(ghHint)}</code>` : "Filters and dismissals apply."}</span>
       <button class="btn" data-act="download">${icon("download-simple", "sm")}Download</button><button class="btn primary" data-act="copy">${icon("copy", "sm")}Copy</button></div>`;
   modal.dataset.text = text;
+  slideSegs(modal);
 }
-function openExport() { const m = $("#modal"); renderExport(); if (!m.open) m.showModal(); }
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 1400); }
+/* An embed opens the dialog without taking focus, so it never pulls the host page's scroll or keyboard. */
+function openExport() { const m = $("#modal"); renderExport(); if (!m.open) { if (EMBED) m.setAttribute("open", ""); else m.showModal(); } }
+/* One toast at a time, updated in place. An undoable action offers Undo and stays 4 s; hovering holds it. */
+let undoFn = null;
+function toast(msg, undo = null) {
+  const t = $("#toast");
+  t.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button data-act="undo">Undo <kbd>z</kbd></button>` : ""}`;
+  undoFn = undo;
+  t.classList.remove("on"); void t.offsetWidth; t.classList.add("on");
+  armToast(undo ? 4000 : 1600);
+}
+function armToast(ms) { clearTimeout(toast.t); toast.t = setTimeout(() => { $("#toast").classList.remove("on"); undoFn = null; }, ms); }
 function keysHelp() {
   const m = $("#modal");
   const keys = [["j / k", "Next / previous finding"], ["n / p", "Next / previous change"], ["v", "Whole, split, diff"], ["c", "Inline comments"], ["f", "Findings panel"],
@@ -655,6 +686,160 @@ function cycleSkin() {
 function isDark() { const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
 function toggleTheme() { const next = isDark() ? "light" : "dark"; document.documentElement.dataset.theme = next; store.set("theme", next); renderSide(); drawRail(); }
 
+/* ---------------------------------------------------------------------------------------------------------------
+   Feel. One easing family (a critically damped spring and a strong ease-out, in app.css), and four habits:
+   a highlight that slides between rows and options instead of each one lighting up alone, tooltips that carry
+   their key, toasts that can be undone, and a rail that previews what is under the pointer and snaps to flags.
+   --------------------------------------------------------------------------------------------------------------- */
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* Segmented controls: the selected pill slides from where it was, across re-renders. */
+const segAt = new Map();
+function slideSegs(root = document) {
+  root.querySelectorAll("[data-seg]").forEach((seg) => {
+    const hl = seg.querySelector(":scope > .seg-hl"), on = seg.querySelector(":scope > .on");
+    if (!hl) return;
+    if (!on) { hl.style.opacity = "0"; return; }
+    const to = { x: on.offsetLeft, w: on.offsetWidth }, from = segAt.get(seg.dataset.seg);
+    segAt.set(seg.dataset.seg, to);
+    const place = (r) => { hl.style.transform = `translateX(${r.x}px)`; hl.style.width = `${r.w}px`; };
+    hl.style.opacity = "1";
+    if (!from || calm() || (from.x === to.x && from.w === to.w)) { place(to); return; }
+    hl.style.transition = "none"; place(from); void hl.offsetWidth; hl.style.transition = ""; place(to);
+  });
+}
+
+/* Lists: one highlight per list follows the pointer from row to row. Faster for short hops, never over 280 ms. */
+const GLIDE_ROWS = ".item, .node, .rule-row, .finding, .hit";
+let lastY = 0, dirY = 1;
+document.addEventListener("pointermove", (e) => { if (e.clientY !== lastY) dirY = e.clientY > lastY ? 1 : -1; lastY = e.clientY; }, { passive: true });
+document.addEventListener("pointerover", (e) => {
+  if (e.pointerType !== "mouse" || calm()) return;
+  const row = e.target.closest(GLIDE_ROWS), box = row?.closest(".side, .panel, .rules-doc");
+  if (!row || !box) return;
+  let hl = box.querySelector(":scope .glide");
+  const host = box.matches(".rules-doc") ? box : box;
+  const fresh = !hl || hl.parentElement !== host;
+  if (fresh) { hl = document.createElement("i"); hl.className = "glide"; host.prepend(hl); }
+  const hostRect = host.getBoundingClientRect(), r = row.getBoundingClientRect();
+  const x = r.left - hostRect.left + host.scrollLeft, y = r.top - hostRect.top + host.scrollTop;
+  const prevY = parseFloat(hl.dataset.y || "NaN"), shown = hl.classList.contains("on");
+  const ms = shown && !fresh ? Math.min(280, 180 + Math.abs(y - prevY) * 0.25) : 0;
+  hl.style.transitionDuration = `${ms}ms, ${ms}ms, ${ms}ms, 100ms`;
+  if (!shown || fresh) {  // enter from slightly behind the direction of travel
+    hl.style.transitionDuration = "0ms";
+    hl.style.transform = `translate(${x}px, ${y - dirY * 8}px) scale(.96)`; hl.style.width = `${r.width}px`; hl.style.height = `${r.height}px`;
+    void hl.offsetWidth; hl.style.transitionDuration = "";
+  }
+  hl.dataset.y = y; hl.classList.add("on");
+  hl.style.transform = `translate(${x}px, ${y}px)`; hl.style.width = `${r.width}px`; hl.style.height = `${r.height}px`;
+  host.classList.add("gliding");
+});
+document.addEventListener("pointerout", (e) => {
+  const box = e.target.closest?.(".side, .panel, .rules-doc");
+  if (!box || box.contains(e.relatedTarget?.closest?.(GLIDE_ROWS) || null)) return;
+  box.querySelector(":scope .glide")?.classList.remove("on");
+});
+
+/* Tooltips: a label and its key. 250 ms to open; once one is open, neighbours open at once. */
+let tipTimer = 0, tipWarm = 0;
+function hideTip() { clearTimeout(tipTimer); const t = $("#tip"); if (t?.classList.contains("on")) { t.classList.remove("on"); tipWarm = Date.now(); } }
+document.addEventListener("pointerover", (e) => {
+  const el = e.target.closest("[data-tip]");
+  if (!el || e.pointerType === "touch") return;
+  clearTimeout(tipTimer);
+  // Names in lists only need a tooltip when they are cut off.
+  const clip = el.matches(".item, .node, .fgroup") ? el.querySelector(".t, .p") || el : null;
+  if (clip && clip.scrollWidth <= clip.clientWidth) return;
+  const show = () => {
+    if (!el.isConnected || !el.matches(":hover")) return;
+    const t = $("#tip");
+    t.innerHTML = `${esc(el.dataset.tip)}${el.dataset.key ? `<kbd>${esc(el.dataset.key)}</kbd>` : ""}`;
+    const r = el.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
+    const below = r.bottom + 8 + h < innerHeight;
+    const left = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
+    t.style.left = `${left}px`; t.style.top = `${below ? r.bottom + 8 : r.top - 8 - h}px`;
+    t.dataset.side = below ? "below" : "above";
+    t.classList.add("on");
+  };
+  if (Date.now() - tipWarm < 400 || $("#tip").classList.contains("on")) show(); else tipTimer = setTimeout(show, 250);
+});
+document.addEventListener("pointerout", (e) => { if (e.target.closest?.("[data-tip]") && !e.relatedTarget?.closest?.("[data-tip]")) hideTip(); });
+document.addEventListener("pointerdown", hideTip, true);
+document.addEventListener("scroll", hideTip, true);
+
+/* Toasts hold while the pointer is on them. */
+$("#toast").addEventListener("pointerenter", () => clearTimeout(toast.t));
+$("#toast").addEventListener("pointerleave", () => { if ($("#toast").classList.contains("on")) armToast(undoFn ? 2500 : 1200); });
+
+/* The findings count reads "3/12" once you are stepping through them; the figure rolls when it changes. */
+function posText(n) {
+  const list = visibleFindings(), i = list.findIndex((f) => f.fid === S.cur);
+  return i < 0 ? `${n}` : `${i + 1}<span class="of">/${list.length}</span>`;
+}
+function tickPos() {
+  const el = $(".bar .pos");
+  if (!el) return;
+  el.innerHTML = posText(visibleFindings().length);
+  el.classList.remove("tick"); void el.offsetWidth; el.classList.add("tick");
+}
+function popCheck(id) {
+  document.querySelectorAll(`.item[data-id="${CSS.escape(id)}"] .check, .bar [data-act=review]`).forEach((el) => { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); });
+}
+
+/* The dialog leaves faster than it arrives. */
+function closeModal() {
+  const m = $("#modal");
+  if (!m.open) return;
+  if (calm()) { m.close(); return; }
+  m.classList.add("closing");
+  setTimeout(() => { m.classList.remove("closing"); m.close(); }, 120);
+}
+$("#modal").addEventListener("cancel", (e) => { e.preventDefault(); closeModal(); });
+
+/* Rail preview: what is under the pointer, by file and line, snapped to a flag within a few pixels. */
+let railRows = null;
+function railIndex() {
+  if (railRows) return railRows;
+  railRows = [...document.querySelectorAll("#doc .r[id^='L-']")].map((el) => {
+    const [, fi, line] = el.id.split("-");
+    return { top: el.offsetTop, fi: +fi, line: +line, flag: el.classList.contains("flag") };
+  });
+  return railRows;
+}
+function railHit(e) {
+  const cv = $("#rail"), rect = cv.getBoundingClientRect(), doc = $("#doc");
+  const k = rect.height / Math.max(1, doc.scrollHeight), y = (e.clientY - rect.top) / k;
+  const rows = railIndex();
+  if (!rows.length) return null;
+  let lo = 0, hi = rows.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (rows[mid].top <= y) lo = mid; else hi = mid - 1; }
+  let row = rows[lo], snapped = false;
+  const reach = 5 / k;
+  for (let i = Math.max(0, lo - 40); i < Math.min(rows.length, lo + 40); i++) {
+    const r = rows[i];
+    if (r.flag && Math.abs(r.top - y) <= reach && (!snapped || Math.abs(r.top - y) < Math.abs(row.top - y))) { row = r; snapped = true; }
+  }
+  const d = DATA[S.id], file = d?.files[row.fi];
+  const fs = snapped && d ? d.findings.filter((f) => shown(f) && f.file.idx === row.fi && f.line === row.line) : [];
+  return { y: row.top * k, path: file?.path || "", line: row.line, findings: fs, fid: fs[0]?.fid || null };
+}
+function railPeek(e) {
+  if (e.pointerType === "touch") return;
+  const hit = railHit(e), p = $("#peek");
+  if (!hit) { p.classList.remove("on"); return; }
+  const name = hit.path.split("/").pop();
+  p.innerHTML = `<span class="where">${esc(name)}<b>:${hit.line}</b></span>${hit.findings.map((f) => `<span class="pf"><span class="sev ${f.r.severity}"></span>${esc(f.r.title)}</span>`).join("")}`;
+  p.classList.toggle("flagged", hit.findings.length > 0);
+  p.style.transform = `translateY(${Math.round(hit.y)}px)`;
+  p.classList.add("on");
+  $("#rail").style.cursor = hit.fid ? "pointer" : "ns-resize";
+}
+
+/* Edge fades on the side lists, only where there is more to scroll to. */
+function fades(el) { el.classList.toggle("fade-b", el.scrollTop + el.clientHeight < el.scrollHeight - 2); el.classList.toggle("fade-t", el.scrollTop > 2); }
+for (const id of ["side", "panel"]) { const el = document.getElementById(id); el.addEventListener("scroll", () => fades(el), { passive: true }); new ResizeObserver(() => fades(el)).observe(el); }
+
 /* Events */
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-act]");
@@ -667,8 +852,11 @@ document.addEventListener("click", async (e) => {
       e.stopPropagation();
       const it = ITEMS.find((x) => x.id === t.dataset.id);
       const k = reviewKey(it);
-      if (S.reviewed[k]) delete S.reviewed[k]; else S.reviewed[k] = 1;
-      save(); renderSide(); renderBar(); break;
+      const was = !!S.reviewed[k];
+      if (was) delete S.reviewed[k]; else S.reviewed[k] = 1;
+      save(); renderSide(); renderBar();
+      if (!was) { popCheck(it.id); toast("Marked reviewed", () => { delete S.reviewed[k]; save(); renderSide(); renderBar(); }); }
+      break;
     }
     case "tab": S.tab = t.dataset.tab; S.focusRule = null; render(); break;
     case "rscope": S.ruleScope = t.dataset.v; renderSide(); break;
@@ -696,7 +884,7 @@ document.addEventListener("click", async (e) => {
     case "goto": if (!e.target.closest("[data-act=restore]")) goto(t.dataset.fid); break;
     case "restore": e.stopPropagation(); delete S.dismissed[t.dataset.fid]; save(); render(); break;
     case "explain": { const fid = fidOf(); if (S.open.has(fid)) S.open.delete(fid); else S.open.add(fid); rerenderNote(fid); break; }
-    case "mute": { const fid = fidOf(); const f = DATA[S.id]?.findings.find((x) => x.fid === fid); if (f) { S.ruleOff.add(f.rule); save(); render(); toast(`Hid “${f.r.title}”`); } break; }
+    case "mute": { const fid = fidOf(); const f = DATA[S.id]?.findings.find((x) => x.fid === fid); if (f) { S.ruleOff.add(f.rule); save(); render(); toast(`Hid “${f.r.title}”`, () => { S.ruleOff.delete(f.rule); save(); render(); }); } break; }
     case "dismiss": {
       const fid = fidOf();
       if (S.dismissed[fid]) { delete S.dismissed[fid]; save(); render(); break; }
@@ -708,10 +896,16 @@ document.addEventListener("click", async (e) => {
     case "keys": keysHelp(); break;
     case "theme": toggleTheme(); break;
     case "skin": cycleSkin(); break;
-    case "close": $("#modal").close(); break;
+    case "close": closeModal(); break;
     case "xf": EXPORT.format = t.dataset.v; store.set("exportFormat", EXPORT.format); renderExport(); break;
     case "xs": EXPORT.scope = t.dataset.v; renderExport(); break;
-    case "copy": try { await navigator.clipboard.writeText($("#modal").dataset.text); toast("Copied"); } catch { $("textarea.out").select(); document.execCommand("copy"); toast("Copied"); } break;
+    case "copy": {
+      try { await navigator.clipboard.writeText($("#modal").dataset.text); } catch { $("textarea.out").select(); document.execCommand("copy"); }
+      t.classList.add("done"); t.innerHTML = `${icon("check", "sm")}Copied`;
+      setTimeout(() => { if (t.isConnected) { t.classList.remove("done"); t.innerHTML = `${icon("copy", "sm")}Copy`; } }, 1400);
+      break;
+    }
+    case "undo": { const f = undoFn; undoFn = null; $("#toast").classList.remove("on"); f?.(); break; }
     case "download": {
       const ext = EXPORT.format === "github" ? "json" : "md";
       const name = EXPORT.format === "github" ? "review.json" : `redline-${S.id || "rules"}.${ext}`;
@@ -727,7 +921,8 @@ document.addEventListener("submit", (e) => {
   if (!form) return;
   e.preventDefault();
   S.dismissed[form.dataset.fid] = { reason: form.reason.value.trim(), at: new Date().toISOString().slice(0, 10) };
-  S.dismissing = null; save(); render(); toast("Dismissed");
+  const fid = form.dataset.fid;
+  S.dismissing = null; save(); render(); toast("Dismissed", () => { delete S.dismissed[fid]; save(); render(); });
 });
 function rerenderNote(fid) {
   const el = document.getElementById(`n-${fid}`);
@@ -742,14 +937,23 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { re
 {
   const rail = $("#rail");
   let drag = false;
-  rail.addEventListener("pointerdown", (e) => { drag = true; rail.setPointerCapture(e.pointerId); railScroll(e); });
-  rail.addEventListener("pointermove", (e) => { if (drag) railScroll(e); });
+  rail.addEventListener("pointerdown", (e) => {
+    const hit = railHit(e);
+    if (hit?.fid) { goto(hit.fid); return; }  // a click on a flag lands on that finding exactly
+    drag = true; rail.setPointerCapture(e.pointerId); railScroll(e); railPeek(e);
+  });
+  rail.addEventListener("pointermove", (e) => { if (drag) railScroll(e); railPeek(e); });
   rail.addEventListener("pointerup", () => { drag = false; });
+  rail.addEventListener("pointerleave", () => { if (!drag) $("#peek").classList.remove("on"); });
   rail.addEventListener("wheel", (e) => { e.preventDefault(); $("#scroller").scrollBy(e.deltaX, e.deltaY); }, { passive: false });
 }
 document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches("input, textarea, select")) return;
   const k = e.key;
+  hideTip();
+  // Holding a key repeats moves (j k n p) but never flips a toggle back and forth.
+  if (e.repeat && !"jknp".includes(k)) return;
+  if (k === "z" && undoFn) { e.preventDefault(); $("#toast [data-act=undo]")?.click(); return; }
   if (k === "Escape") { if (S.dismissing) { const f = S.dismissing; S.dismissing = null; rerenderNote(f); } closeDrawers(); return; }
   const acts = {
     j: () => step(1), k: () => step(-1), n: () => moveChange(1), p: () => moveChange(-1),
@@ -770,5 +974,11 @@ addEventListener("hashchange", () => { const id = decodeURIComponent(location.ha
   const fromHash = decodeURIComponent(location.hash.slice(1));
   const last = store.get("last", null);
   const first = ITEMS.find((x) => x.id === fromHash) || ITEMS.find((x) => x.id === last) || ITEMS[0];
-  if (first) openChange(first.id, !fromHash); else render();
+  if (first) openChange(first.id, !fromHash && !EMBED); else render();
+  if (Q.get("tab") === "rules") { S.tab = "rules"; S.focusRule = RULES[Q.get("rule")] ? Q.get("rule") : null; render(); }
+  if (first && Q.has("explain")) loadChange(first.id).then(async () => {
+    const f = visibleFindings().find((x) => x.rule === Q.get("explain")) || visibleFindings()[0];
+    if (f) { S.open.add(f.fid); await renderDoc(); goto(f.fid); }
+  });
+  if (["agent", "markdown", "github"].includes(Q.get("export"))) { EXPORT.format = Q.get("export"); loadChange(first?.id).then(openExport); }
 }

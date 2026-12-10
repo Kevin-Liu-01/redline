@@ -40,6 +40,28 @@ const CATCH = Object.entries(CATEGORIES)
   .sort((a, b) => b.n - a.n || b.by[0] - a.by[0]);
 const MOST = CATCH[0].n;
 
+/* More of the review screen, each one live and set to one state through the viewer's embed parameters. */
+const SHOTS = [
+  { caption: "Side by side", span: 7, q: "view=split&panel=0#overdue-job", title: "Split view: the old and new file side by side, flags struck in red" },
+  { caption: "Why and how", span: 5, red: true, q: "panel=0&explain=sql-injection#search-api", title: "A comment opened to say why it matters, the fix, and a flagged and better example" },
+  { caption: "One rule, every change", span: 5, q: "tab=rules&rule=select-star", title: "The rules view: one rule and every line it flagged across the changes" },
+  { caption: "Hand it to an agent", span: 7, q: "export=agent#loans-client", title: "The export dialog writing the findings as a prompt for a coding agent" },
+];
+
+/** A live window onto the review screen: a title bar with the address, and the viewer itself in a frame. */
+function LiveWindow({ src, title, open = src, short = false }: { src: string; title: string; open?: string; short?: boolean }) {
+  return (
+    <div className={short ? "live-frame short" : "live-frame"}>
+      <div className="live-bar">
+        <span className="live-dots"><i /><i /><i /></span>
+        <span className="live-url">{open.replace("&embed", "")}</span>
+        <a className="meta-link" href={open}><Icon name="arrow-square-out" />Open</a>
+      </div>
+      <iframe src={src} title={title} loading="lazy" />
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <main>
@@ -84,15 +106,15 @@ export default function Home() {
         </section>
 
         <section className="panel-c p-live" aria-label="The review screen, live on the demo changes">
-          <div className="live-frame">
-            <div className="live-bar">
-              <span className="live-dots"><i /><i /><i /></span>
-              <span className="live-url">/review?demo</span>
-              <a className="meta-link" href="/review?demo"><Icon name="arrow-square-out" />Open</a>
-            </div>
-            <iframe src="/review?demo#search-api" title="The redline review screen, live on the demo changes" loading="lazy" />
-          </div>
+          <LiveWindow src="/review?demo#search-api" title="The redline review screen, live on the demo changes" />
         </section>
+
+        {SHOTS.map((x) => (
+          <section key={x.caption} className={`panel-c p-shot s${x.span}`} aria-label={x.title}>
+            <span className={x.red ? "caption-c red" : "caption-c"}>{x.caption}</span>
+            <LiveWindow src={`/review?demo&embed&${x.q}`} title={x.title} open={`/review?demo&${x.q}`} short />
+          </section>
+        ))}
 
         <nav className="p-tiles" aria-label="Ways in">
           {WAYS.map((w) => {
