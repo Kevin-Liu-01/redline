@@ -34,7 +34,7 @@ export function iconUri(name: string) {
 }
 
 const MARK = svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 32" width="176" height="128"><rect x="2" y="3" width="26" height="26" rx="1.5" transform="rotate(-5 15 16)" fill="${INK}"/><path d="M8 26V17A7 7 0 0 1 15 10H18V16H16A2 2 0 0 0 14 18V26Z" fill="${SHEET}"/><rect x="18" y="10" width="25" height="6" fill="${RED}"/></svg>`);
-const wordmark = (ink: string) => svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 28" width="368" height="112"><g fill="none" stroke="${ink}" stroke-width="4.4"><path d="M2.2 26V18.5a5.3 5.3 0 0 1 5.3-5.3H10.6"/><path d="M14.8 18.5H25.4A5.3 5.3 0 1 0 24.16 21.91"/><path d="M42.4 18.5a5.3 5.3 0 1 1-10.6 0a5.3 5.3 0 1 1 10.6 0"/><path d="M61.6 26V18.5a5.3 5.3 0 0 1 10.6 0V26"/><path d="M78.6 18.5H89.2A5.3 5.3 0 1 0 87.96 21.91"/></g><path fill="${ink}" d="M40.2 4.2L44.6 2V26H40.2ZM46.6 4.2L51 2V26H46.6Z"/><rect x="53" y="11" width="4.4" height="15" fill="${RED}"/><rect x="52.6" y="2.4" width="5.2" height="5.2" fill="${RED}" transform="rotate(-12 55.2 5)"/></svg>`);
+const wordmark = (ink: string) => svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 101 28" width="404" height="112"><g fill="none" stroke="${ink}" stroke-width="4.4"><path d="M2.2 26V18.5a5.3 5.3 0 0 1 5.3-5.3H10.6"/><path d="M16.4 18.5H27A5.3 5.3 0 1 0 25.76 21.91"/><path d="M45.6 18.5a5.3 5.3 0 1 1-10.6 0a5.3 5.3 0 1 1 10.6 0"/><path d="M69.6 26V18.5a5.3 5.3 0 0 1 10.6 0V26"/><path d="M88.2 18.5H98.8A5.3 5.3 0 1 0 97.56 21.91"/></g><path fill="${ink}" d="M43.4 4.2L47.8 2V26H43.4ZM51.4 4.2L55.8 2V26H51.4Z"/><rect x="59.4" y="11" width="4.4" height="15" fill="${RED}"/><rect x="59" y="2.4" width="5.2" height="5.2" fill="${RED}" transform="rotate(-12 61.6 5)"/></svg>`);
 
 export const SEV_WORD: Record<string, string> = { high: "likely bug", medium: "worth fixing", low: "smell" };
 
@@ -55,7 +55,7 @@ export function card(content: React.ReactNode, foot?: string) {
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", padding: "44px 56px 40px", background: PAPER, backgroundImage: "radial-gradient(circle at 8px 8px, rgba(22,21,20,.2) 1.5px, rgba(22,21,20,0) 2px)", backgroundSize: "16px 16px", backgroundRepeat: "repeat", fontFamily: "Katagami Sans", color: INK }}>
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
           <img src={MARK} width={66} height={48} />
-          <img src={wordmark(INK)} width={152} height={46} />
+          <img src={wordmark(INK)} width={166} height={46} />
         </div>
         <div style={{ display: "flex", flex: 1, minHeight: 0 }}>{content}</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: "Katagami Mono", fontSize: 22, color: MUTED }}>
