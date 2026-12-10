@@ -44,6 +44,6 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         {r.good ? code("Better", lines(r.good), false) : null}
       </div>
     </div>,
-    `${r.id} · ${SEV_WORD[r.severity]}`,
+    { foot: `${r.id} · ${SEV_WORD[r.severity]}` },
   );
 }

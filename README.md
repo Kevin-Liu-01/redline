@@ -1,5 +1,10 @@
 <p align="center">
-  <a href="https://redline.kevinliu.studio"><img src="docs/card-home.png" alt="redline, the superpowered diff viewer: a changed file with three antipatterns flagged in red, and a note on the empty catch" width="100%"></a>
+  <a href="https://redline.kevinliu.studio">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/card-home-dark.png">
+      <img src="docs/card-home.png" alt="redline, the superpowered diff viewer: a changed file with three antipatterns flagged in red, and a note on the empty catch" width="100%">
+    </picture>
+  </a>
 </p>
 
 <p align="center">

@@ -440,7 +440,7 @@ def write_wordmark(m: dict):
            f'<rect x="{m["ix"]}" y="{m["iy"]}" width="4" height="{m["ih"]}" fill="${{RED}}"/><rect x="{m["dx"]}" y="{m["dy"]}" width="5.2" height="5.2" '
            f'fill="${{RED}}" transform="rotate(-12 {m["dcx"]} {m["dcy"]})"/></svg>')
     s = re.sub(r'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 [\d.]+ 28".*?</svg>', lambda _: new, s)
-    s = re.sub(r"src=\{wordmark\(INK\)\} width=\{\d+\}", f"src={{wordmark(INK)}} width={{{round(46 * float(m['W']) / 28)}}}", s)
+    s = re.sub(r"src=\{wordmark\(([^)]*)\)\} width=\{\d+\}", lambda w: f"src={{wordmark({w[1]})}} width={{{round(43 * float(m['W']) / 28)}}}", s)
     og.write_text(s)
 
     logo = ROOT / "components/logo.tsx"
