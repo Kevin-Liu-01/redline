@@ -16,9 +16,9 @@ for a in "$@"; do
   esac
 done
 
-# Release builds run on Apple silicon and Intel.
+# Release builds run on Apple silicon and Intel, and keep this Mac's paths out of the binary.
 arch=()
-[[ $config == release ]] && arch=(--arch arm64 --arch x86_64)
+[[ $config == release ]] && arch=(--arch arm64 --arch x86_64 -Xswiftc -file-prefix-map -Xswiftc ${here}=.)
 swift build -c $config ${arch[@]} --package-path $here
 bin=$(swift build -c $config ${arch[@]} --package-path $here --show-bin-path)/Redline
 
@@ -26,6 +26,7 @@ app=$here/build/Redline.app
 rm -rf $app
 mkdir -p $app/Contents/MacOS $app/Contents/Resources/engine
 cp $bin $app/Contents/MacOS/Redline
+[[ $config == release ]] && strip -S -x $app/Contents/MacOS/Redline
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' ${here:h}/pyproject.toml)
 sed "s/@VERSION@/$version/g" $here/Info.plist > $app/Contents/Info.plist
