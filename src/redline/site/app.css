@@ -13,6 +13,7 @@
   /* A strong ease-out for things that arrive, and a critically damped spring (stiffness 900, damping 60) sampled for CSS. */
   --out: cubic-bezier(.22, 1, .36, 1);
   --spring: linear(0, .0398, .1302, .2413, .3554, .4629, .5591, .6424, .7127, .771, .8188, .8574, .8883, .9129, .9323, .9476, .9596, .9689, .9761, .9817, .986, .9893, .9919, .9938, 1);
+  --sx-k: #8a3fb0; --sx-s: #1f7a54; --sx-n: #0f5fb0; --sx-f: #8a4b06; --sx-t: #0d6f86; --sx-d: #a0510f; --sx-v: #b0306a; --zebra: rgba(22, 21, 20, .036);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -21,6 +22,7 @@
     --line: #2a2926; --hover: rgba(236, 235, 231, .05); --select: rgba(236, 235, 231, .085);
     --red: #ff5b3d; --red-ink: #ff7a60; --red-soft: rgba(255, 91, 61, .1); --red-mark: rgba(255, 91, 61, .26);
     --add: rgba(80, 200, 130, .085); --add-ink: #73d29c; --add-rail: #3f9e69; --was: rgba(236, 235, 231, .035); --focus: #ecebe7; --thumb: rgba(236, 235, 231, .16); --thumb-hover: rgba(236, 235, 231, .32);
+    --sx-k: #d49cf2; --sx-s: #8fd4a8; --sx-n: #8cb8ff; --sx-f: #f2c879; --sx-t: #6fd3df; --sx-d: #f0a868; --sx-v: #f59ac0; --zebra: rgba(236, 235, 231, .04);
     color-scheme: dark;
   }
 }
@@ -29,6 +31,7 @@
   --line: #2a2926; --hover: rgba(236, 235, 231, .05); --select: rgba(236, 235, 231, .085);
   --red: #ff5b3d; --red-ink: #ff7a60; --red-soft: rgba(255, 91, 61, .1); --red-mark: rgba(255, 91, 61, .26);
   --add: rgba(80, 200, 130, .085); --add-ink: #73d29c; --add-rail: #3f9e69; --was: rgba(236, 235, 231, .035); --focus: #ecebe7; --thumb: rgba(236, 235, 231, .16); --thumb-hover: rgba(236, 235, 231, .32);
+  --sx-k: #d49cf2; --sx-s: #8fd4a8; --sx-n: #8cb8ff; --sx-f: #f2c879; --sx-t: #6fd3df; --sx-d: #f0a868; --sx-v: #f59ac0; --zebra: rgba(236, 235, 231, .04);
   color-scheme: dark;
 }
 
@@ -240,6 +243,9 @@ button.sf-new { border: 0; cursor: pointer; font: inherit; font-size: 13px; font
 .r.del .c { color: var(--ink-3); text-decoration: line-through; text-decoration-color: var(--ink-3); text-decoration-thickness: 1px; }
 .r.flag { background: var(--flag-row, var(--red-soft)); }
 .r.flag .ln { color: var(--flag-ln, var(--red-ink)); opacity: 1; }
+/* Every other row a shade darker, over the add and flag tints, so the eye keeps its line across a wide file. */
+.r.z { background-image: linear-gradient(var(--zebra), var(--zebra)); }
+:root[data-rows="plain"] .r.z { background-image: none; }
 .r.cur { background-image: linear-gradient(var(--select), var(--select)); }
 .r.cur .ln { color: var(--ink); font-weight: 650; }
 .r.hunk { color: var(--ink-3); font-size: 11.5px; }
@@ -247,7 +253,17 @@ button.sf-new { border: 0; cursor: pointer; font: inherit; font-size: 13px; font
 mark.hl { background: none; color: inherit; border-radius: 2px; box-shadow: inset 0 -2px 0 var(--mark-line, var(--red)); }
 mark.hl.high { background: var(--mark-bg, var(--red-mark)); }
 mark.hl.low { box-shadow: inset 0 -1px 0 var(--ink-3); }
-.k { font-weight: 620; } .s { color: var(--ink-2); } .cm { color: var(--ink-3); font-style: italic; } .n { color: var(--ink-2); }
+/* Syntax: a hue per kind of token. Red stays for flags. */
+:is(.c, .src) :is(.k, .s, .n, .bi, .f, .t, .d, .v, .tg, .at, .key, .cm) { color: var(--sx-ink); }
+:is(.c, .src) .k { --sx-ink: var(--sx-k); font-weight: 560; }
+:is(.c, .src) :is(.s, .tg) { --sx-ink: var(--sx-s); }
+:is(.c, .src) :is(.n, .bi, .key) { --sx-ink: var(--sx-n); }
+:is(.c, .src) :is(.f, .at) { --sx-ink: var(--sx-f); }
+:is(.c, .src) .t { --sx-ink: var(--sx-t); }
+:is(.c, .src) .d { --sx-ink: var(--sx-d); }
+:is(.c, .src) .v { --sx-ink: var(--sx-v); }
+:is(.c, .src) .cm { --sx-ink: var(--ink-3); font-style: italic; }
+.r.del .c :is(.k, .s, .n, .bi, .f, .t, .d, .v, .tg, .at, .key) { opacity: .7; }
 .fold { display: flex; align-items: center; gap: 8px; height: 26px; padding-left: 56px; color: var(--ink-3); font: 12px var(--sans); cursor: pointer; }
 .fold:hover { color: var(--ink); background: var(--hover); }
 .was { display: flex; align-items: center; gap: 8px; min-height: var(--row); padding-left: 56px; color: var(--ink-3); cursor: pointer; font-size: 12px; white-space: pre; overflow: hidden; background: var(--was); }
@@ -604,8 +620,9 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 :root[data-skin="mono"] .note { background: none; box-shadow: inset 0 0 0 1px var(--line); border-radius: 0; }
 :root[data-skin="mono"] .note.high { box-shadow: inset 0 0 0 1px var(--red); }
 :root[data-skin="mono"] .note::before { display: none; }
-:root[data-skin="mono"] .k { font-weight: 700; }
-:root[data-skin="mono"] .cm { font-style: normal; }
+:root[data-skin="mono"] :is(.c, .src) :is(.k, .s, .n, .bi, .f, .t, .d, .v, .tg, .at, .key) { color: inherit; }
+:root[data-skin="mono"] :is(.c, .src) .k { font-weight: 700; }
+:root[data-skin="mono"] :is(.c, .src) .cm { font-style: normal; }
 
 /* Feel, per skin */
 :root[data-skin="comic"] .seg-hl { background: var(--cap); box-shadow: none; border-radius: 3px; }
@@ -633,7 +650,7 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 :root[data-flag="violet"] { --flag-row: color-mix(in srgb, #8b5cf6 12%, transparent); --flag-ln: color-mix(in srgb, #8b5cf6 75%, var(--ink)); --mark-bg: color-mix(in srgb, #8b5cf6 26%, transparent); --mark-line: #8b5cf6; }
 :root[data-flag="none"] { --flag-row: transparent; --flag-ln: var(--ink-3); --mark-bg: transparent; --mark-line: var(--ink-3); }
 :root[data-flag="none"][data-skin="comic"] .r.flag .ln { background: none; }
-:root[data-syntax="off"] .code :is(.k, .s, .cm, .n) { font-weight: inherit; font-style: normal; color: inherit; }
+:root[data-syntax="off"] :is(.c, .src) :is(.k, .s, .n, .bi, .f, .t, .d, .v, .tg, .at, .key, .cm) { font-weight: inherit; font-style: normal; color: inherit; }
 :root[data-size="s"] { --code: 12px; --row: 20px; }
 :root[data-size="l"] { --code: 14.5px; --row: 24px; }
 :root[data-size="xl"] { --code: 16px; --row: 26px; }

@@ -114,6 +114,7 @@ function prepare(d) {
   d.findings = [];
   d.files.forEach((f, fi) => {
     f.idx = fi;
+    f.hl = grammarOf(f.path);
     f.diffLines = new Set();  // new-side lines GitHub accepts review comments on
     for (const [, n0, , rows] of f.hunks) { let n = n0; for (const row of rows) if (row[0] !== "-") f.diffLines.add(n++); }
     const seen = {};
@@ -147,40 +148,226 @@ const reviewKey = (it) => `${it.id}@${it.key}`;
 const isOn = (f) => !S.ruleOff.has(f.rule) && !S.sevOff.has(f.r.severity) && (f.added || S.showOld);
 const shown = (f) => isOn(f) && !S.dismissed[f.fid];
 
-/* Syntax tint: weight and tone, not colour. */
-const KW = {
-  ts: /\b(?:const|let|var|function|return|if|else|for|while|do|switch|case|break|continue|new|class|extends|import|export|from|default|async|await|try|catch|finally|throw|typeof|instanceof|in|of|interface|type|enum|implements|public|private|protected|readonly|static|yield|as|satisfies|null|undefined|true|false|this)\b/y,
-  py: /\b(?:def|class|return|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|yield|async|await|None|True|False|self|global|nonlocal|assert|match|case)\b/y,
+/*
+ * Syntax colour. Each language is a small grammar: comment and string delimiters, keywords and literals, and a few
+ * extras (decorators, $variables, markup tags, keys). A file's new side is scanned once, top to bottom, so block
+ * comments and multi-line strings carry from line to line; removed lines are scanned on their own.
+ */
+const words = (s) => new Set(s.split(" "));
+const C_LIKE = { line: ["//"], block: ["/*", "*/"], quotes: "\"'", types: true, calls: true };
+const JS_KW = words("break case catch class const continue debugger default delete do else enum export extends finally for from function if import in instanceof interface let new of return switch throw try type typeof var void while with yield async await implements package private protected public readonly static abstract declare namespace module keyof infer satisfies as is get set override");
+const JVM_KW = words("abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for if implements import instanceof int interface long native new package private protected public return short static super switch synchronized throw throws transient try void volatile while var val fun when object companion data sealed override open internal lateinit by in is as typealias suspend inline init constructor where func let guard struct extension protocol self mutating weak defer repeat fileprivate operator some any using namespace readonly record async await yield foreach lock out ref params base event delegate get set required late library part show hide mixin");
+const GRAMMARS = {
+  js: { ...C_LIKE, quotes: "\"'", multi: ["`"], kw: JS_KW, bi: words("true false null undefined this super NaN Infinity"), deco: true, jsx: true },
+  py: { line: ["#"], quotes: "\"'", multi: ['"""', "'''"], kw: words("and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case"), bi: words("True False None self cls"), deco: true, types: true, calls: true },
+  go: { ...C_LIKE, multi: ["`"], kw: words("break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var"), bi: words("true false nil iota"), tw: words("int int8 int16 int32 int64 uint uint8 uint16 uint32 uint64 uintptr float32 float64 complex64 complex128 string bool byte rune error any") },
+  rs: { ...C_LIKE, quotes: "\"", kw: words("as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return static struct super trait type unsafe use where while"), bi: words("true false self Self None Some Ok Err"), tw: words("i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 bool char str"), deco: "#" },
+  jvm: { ...C_LIKE, multi: ['"""'], kw: JVM_KW, bi: words("true false null nil this self super Self it"), deco: true },
+  c: { ...C_LIKE, pre: true, kw: words("auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while class namespace template typename public private protected virtual override friend operator new delete this using try catch throw constexpr noexcept static_cast dynamic_cast reinterpret_cast const_cast bool explicit mutable decltype"), bi: words("true false nullptr NULL") },
+  rb: { line: ["#"], quotes: "\"'", kw: words("alias and begin break case class def defined do else elsif end ensure for if in module next not or redo rescue retry return super then undef unless until when while yield require require_relative attr_accessor attr_reader private protected public lambda proc"), bi: words("true false nil self"), ivar: true, sym: true, types: true, calls: true },
+  php: { ...C_LIKE, line: ["//", "#"], vars: true, kw: words("abstract and array as break callable case catch class clone const continue declare default do echo else elseif empty extends final finally fn for foreach function global if implements include instanceof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while yield"), bi: words("true false null TRUE FALSE NULL") },
+  sh: { line: ["#"], quotes: "\"'", vars: true, kw: words("if then else elif fi for while until do done case esac function in return local export readonly declare unset shift exit break continue source alias set trap eval exec select time") },
+  sql: { line: ["--"], block: ["/*", "*/"], quotes: "'\"", ci: true, kw: words("select from where and or not insert into values update set delete create table alter drop index join left right inner outer full cross on as group by order having limit offset union all distinct case when then else end is in exists between like ilike primary key foreign references default constraint unique check returning with recursive asc desc begin commit rollback transaction view trigger function returns language if replace grant revoke to add column rename cascade materialized using lateral filter over partition window"), bi: words("null true false"), tw: words("int integer bigint smallint serial bigserial text varchar char boolean bool timestamp timestamptz date time interval numeric decimal real float uuid json jsonb bytea") },
+  lua: { line: ["--"], block: ["--[[", "]]"], quotes: "\"'", kw: words("and break do else elseif end for function goto if in local not or repeat return then until while"), bi: words("true false nil self"), calls: true },
+  css: { block: ["/*", "*/"], quotes: "\"'", css: true },
+  json: { quotes: "\"", json: true, bi: words("true false null"), line: ["//"], block: ["/*", "*/"] },
+  yaml: { line: ["#"], quotes: "\"'", yaml: true, bi: words("true false null yes no on off True False Null") },
+  toml: { line: ["#"], quotes: "\"'", multi: ['"""', "'''"], toml: true, bi: words("true false") },
+  docker: { line: ["#"], quotes: "\"'", vars: true, ci: true, first: true, kw: words("from run cmd copy add env arg workdir expose entrypoint user volume label healthcheck shell onbuild stopsignal"), bi: words("as") },
+  make: { line: ["#"], quotes: "\"'", vars: true, make: true },
+  markup: { markup: true },
+  md: { md: true },
 };
-KW.c = KW.ts;
-const STR = /"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|`(?:\\.|[^`\\])*`?/y;
-const NUM = /\b\d[\d_.xXa-fA-FeE]*\b/y;
-function tokens(text, lang) {
-  const out = new Array(text.length).fill("");
-  if (text.length > 1500) return out;
-  const kw = KW[lang];
-  const hashComment = lang === "py" || lang === "sh";
-  const slashComment = lang === "ts" || lang === "c";
+const BY_EXT = {
+  js: "js", jsx: "js", ts: "js", tsx: "js", mjs: "js", cjs: "js", mts: "js", cts: "js", svelte: "js",
+  py: "py", pyi: "py", go: "go", rs: "rs",
+  java: "jvm", kt: "jvm", kts: "jvm", scala: "jvm", swift: "jvm", cs: "jvm", dart: "jvm", groovy: "jvm", gradle: "jvm", proto: "jvm",
+  c: "c", h: "c", cc: "c", cpp: "c", cxx: "c", hpp: "c", hh: "c", m: "c", mm: "c",
+  rb: "rb", rake: "rb", gemspec: "rb", php: "php", sh: "sh", bash: "sh", zsh: "sh", fish: "sh", env: "sh",
+  sql: "sql", lua: "lua", css: "css", scss: "css", sass: "css", less: "css",
+  json: "json", jsonc: "json", json5: "json", yml: "yaml", yaml: "yaml", toml: "toml", ini: "toml", cfg: "toml",
+  html: "markup", htm: "markup", xml: "markup", svg: "markup", vue: "markup", xhtml: "markup", plist: "markup",
+  md: "md", mdx: "md", markdown: "md",
+};
+const BY_NAME = { Dockerfile: "docker", Containerfile: "docker", Makefile: "make", GNUmakefile: "make", Gemfile: "rb", Rakefile: "rb", ".bashrc": "sh", ".zshrc": "sh", ".profile": "sh", ".env": "sh" };
+function grammarOf(path) {
+  const name = path.split("/").pop();
+  const ext = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
+  const id = BY_NAME[name] || (name.startsWith("Dockerfile") ? "docker" : BY_EXT[ext]);
+  return id ? GRAMMARS[id] : null;
+}
+
+const ID0 = /[A-Za-z_$]/, ID = /[\w$]/;
+const NUM_AT = /(?:0[xX][\da-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)[a-zA-Z%]*/y;
+/* Where a JSX tag can open: after these, `<Name` is markup, not a comparison or a type argument. */
+const JSX_BEFORE = new Set(["", "(", ",", "=", ":", "?", "&", "|", "{", "}", ">", "[", "!"]);
+const MAX_SCAN = 2000;
+
+/* One line's classes, character by character, and the open comment or string it leaves for the next line. */
+function scan(text, g, open) {
+  const n = text.length, out = new Array(n).fill("");
+  if (!g || n > MAX_SCAN) return [out, null];
+  if (g.markup) return [scanMarkup(text, out, open), scanMarkup.open];
+  if (g.md) return [scanMd(text, out), null];
   let i = 0;
-  while (i < text.length) {
+  if (open) {
+    const j = text.indexOf(open.end);
+    if (j < 0) { out.fill(open.cls); return [out, open]; }
+    i = j + open.end.length; out.fill(open.cls, 0, i);
+  }
+  const first = text.search(/\S/);
+  if (g.pre && first >= 0 && text[first] === "#") { out.fill("d", first); return [out, null]; }
+  if (g.yaml && first >= 0 && i === 0) {
+    const m = /^(\s*(?:- +)?)([^\s#:'"][^:#]*?|"[^"]*"|'[^']*')\s*:(?=\s|$)/.exec(text);
+    if (m) { out.fill("key", m[1].length, m[1].length + m[2].length); i = m[0].length; }
+  }
+  if (g.toml && first >= 0 && i === 0) {
+    if (text[first] === "[") { out.fill("t", first); return [out, null]; }
+    const m = /^(\s*)([\w.\-"']+)\s*=/.exec(text);
+    if (m) { out.fill("key", m[1].length, m[1].length + m[2].length); i = m[0].length; }
+  }
+  if (g.make && first === 0) {
+    const m = /^([\w.\-/ ]+?)\s*(::?=|\?=|\+=|:)/.exec(text);
+    if (m) { out.fill(m[2] === ":" ? "f" : "key", 0, m[1].length); i = m[1].length; }
+  }
+  let prev = "";  // the last non-space character before i, for JSX
+  while (i < n) {
     const ch = text[i];
-    if ((hashComment && ch === "#") || (slashComment && ch === "/" && text[i + 1] === "/")) { out.fill("cm", i); break; }
-    if (lang !== "text" && (ch === '"' || ch === "'" || (ch === "`" && lang === "ts"))) {
-      STR.lastIndex = i; const m = STR.exec(text); const end = i + (m ? m[0].length : 1); out.fill("s", i, end); i = end; continue;
+    if (g.block && text.startsWith(g.block[0], i)) {
+      const j = text.indexOf(g.block[1], i + g.block[0].length);
+      if (j < 0) { out.fill("cm", i); return [out, { end: g.block[1], cls: "cm" }]; }
+      out.fill("cm", i, j + g.block[1].length); i = j + g.block[1].length; continue;
     }
-    if (/[A-Za-z_$]/.test(ch) && (i === 0 || !/[\w$]/.test(text[i - 1]))) {
-      if (kw) { kw.lastIndex = i; const m = kw.exec(text); if (m) { out.fill("k", i, i + m[0].length); i += m[0].length; continue; } }
-      while (i < text.length && /[\w$]/.test(text[i])) i++;
+    if (g.line && g.line.some((c) => text.startsWith(c, i)) && !(ch === "#" && g.vars && text[i - 1] === "$")) { out.fill("cm", i); break; }
+    const q = g.multi?.find((m) => text.startsWith(m, i));
+    if (q) {
+      let j = i + q.length;
+      while (j < n && !text.startsWith(q, j)) j += text[j] === "\\" ? 2 : 1;
+      if (j >= n) { out.fill("s", i); return [out, { end: q, cls: "s" }]; }
+      out.fill("s", i, j + q.length); i = j + q.length; prev = "s"; continue;
+    }
+    if (g.quotes?.includes(ch)) {
+      let j = i + 1;
+      while (j < n && text[j] !== ch) j += text[j] === "\\" ? 2 : 1;
+      j = Math.min(n, j + 1);
+      const key = g.json && /^\s*:/.test(text.slice(j));
+      out.fill(key ? "key" : "s", i, j); i = j; prev = "s"; continue;
+    }
+    if (g.vars && ch === "$" && (text[i + 1] === "{" || text[i + 1] === "(")) {
+      const close = text[i + 1] === "{" ? "}" : ")", j = text.indexOf(close, i + 2);
+      const end = j < 0 ? n : j + 1; out.fill("v", i, end); i = end; continue;
+    }
+    if (g.vars && ch === "$" && /[\w@#?*!-]/.test(text[i + 1] || "")) {
+      let j = i + 1; if (/\w/.test(text[j])) while (j < n && /\w/.test(text[j])) j++; else j++;
+      out.fill("v", i, j); i = j; continue;
+    }
+    if (g.ivar && ch === "@" && ID0.test(text[i + 1] || "")) { let j = i + 1; while (j < n && ID.test(text[j])) j++; out.fill("v", i, j); i = j; continue; }
+    if (g.sym && ch === ":" && ID0.test(text[i + 1] || "") && text[i - 1] !== ":") { let j = i + 1; while (j < n && /[\w?!]/.test(text[j])) j++; out.fill("n", i, j); i = j; continue; }
+    if (g.deco && (ch === "@" || (g.deco === "#" && ch === "#" && text[i + 1] === "[")) && (ID0.test(text[i + 1] || "") || text[i + 1] === "[")) {
+      let j = i + 1; while (j < n && /[\w.$[\]]/.test(text[j])) j++; out.fill("d", i, j); i = j; continue;
+    }
+    if (g.css && ch === "@") { let j = i + 1; while (j < n && /[\w-]/.test(text[j])) j++; out.fill("k", i, j); i = j; continue; }
+    if (g.css && ch === "#" && /[\da-fA-F]/.test(text[i + 1] || "") && text.lastIndexOf(":", i) > text.lastIndexOf("{", i)) {
+      let j = i + 1; while (j < n && /[\da-fA-F]/.test(text[j])) j++; out.fill("n", i, j); i = j; continue;
+    }
+    if (g.jsx && ch === "<" && /[A-Za-z/]/.test(text[i + 1] || "") && JSX_BEFORE.has(prev) || (g.jsx && ch === "<" && /^\s*(return\s*)?$/.test(text.slice(0, i)) && /[A-Za-z]/.test(text[i + 1] || ""))) {
+      let j = i + 1; if (text[j] === "/") j++;
+      const s = j; while (j < n && /[\w.:-]/.test(text[j])) j++;
+      out.fill("tg", s, j); i = j; prev = "tg";
+      // Attributes up to the tag's end on this line.
+      while (i < n && text[i] !== ">") {
+        if (text[i] === "{") break;
+        if (/[A-Za-z_]/.test(text[i]) && !ID.test(text[i - 1])) { let k = i; while (k < n && /[\w:-]/.test(text[k])) k++; if (text[k] === "=" || /\s|\/|>/.test(text[k] || " ")) out.fill("at", i, k); i = k; continue; }
+        if (text[i] === '"' || text[i] === "'") { const qc = text[i]; let k = i + 1; while (k < n && text[k] !== qc) k++; out.fill("s", i, k + 1); i = k + 1; continue; }
+        i++;
+      }
       continue;
     }
-    if (/\d/.test(ch) && (i === 0 || !/[\w$]/.test(text[i - 1]))) { NUM.lastIndex = i; const m = NUM.exec(text); if (m) { out.fill("n", i, i + m[0].length); i += m[0].length; continue; } }
+    if (ID0.test(ch) && (i === 0 || !ID.test(text[i - 1]))) {
+      let j = i + 1; while (j < n && (ID.test(text[j]) || (g.css && text[j] === "-"))) j++;
+      const w = text.slice(i, j), lw = g.ci ? w.toLowerCase() : w;
+      let k = j; while (k < n && text[k] === " ") k++;
+      let cls = "";
+      if (g.css) {
+        const before = text.slice(0, i).trimEnd().slice(-1);
+        const prop = text[k] === ":" && ("{;(".includes(before || "{") && (before || /^:\s|^:$/.test(text.slice(k))));
+        cls = prop ? "at" : text[i - 1] === "." || text[i - 1] === "#" ? "t" : "";
+      }
+      else if (g.kw?.has(lw) && text[i - 1] !== "." && (!g.first || i === first)) cls = "k";
+      else if ((g.bi?.has(lw) || g.bi?.has(w)) && text[i - 1] !== ".") cls = "bi";
+      else if (g.tw?.has(lw)) cls = "t";
+      else if (g.calls !== false && !g.json && text[k] === "(") cls = "f";
+      else if (g.types && /^[A-Z][a-z0-9]/.test(w)) cls = "t";
+      else if (g.types && w.length > 1 && /^[A-Z][A-Z0-9_]+$/.test(w)) cls = "bi";
+      if (g.css && cls === "t") { out.fill("t", i - 1, j); } else out.fill(cls, i, j);
+      i = j; prev = w; continue;
+    }
+    if (/\d/.test(ch) && (i === 0 || !ID.test(text[i - 1]))) {
+      NUM_AT.lastIndex = i; const m = NUM_AT.exec(text);
+      if (m) { out.fill("n", i, i + m[0].length); i += m[0].length; prev = "n"; continue; }
+    }
+    if (ch !== " " && ch !== "\t") prev = ch;
+    i++;
+  }
+  return [out, null];
+}
+/* HTML, XML, SVG and Vue: tags, attributes, strings and comments. The open comment carries to the next line. */
+function scanMarkup(text, out, open) {
+  const n = text.length;
+  let i = 0;
+  scanMarkup.open = null;
+  if (open) {
+    const j = text.indexOf("-->");
+    if (j < 0) { out.fill("cm"); scanMarkup.open = open; return out; }
+    out.fill("cm", 0, j + 3); i = j + 3;
+  }
+  while (i < n) {
+    if (text.startsWith("<!--", i)) {
+      const j = text.indexOf("-->", i + 4);
+      if (j < 0) { out.fill("cm", i); scanMarkup.open = { end: "-->", cls: "cm" }; return out; }
+      out.fill("cm", i, j + 3); i = j + 3; continue;
+    }
+    if (text[i] === "<" && /[A-Za-z/!?]/.test(text[i + 1] || "")) {
+      let j = i + 1; if (/[/!?]/.test(text[j])) j++;
+      const s = j; while (j < n && /[\w.:-]/.test(text[j])) j++;
+      out.fill("tg", s, j); i = j;
+      while (i < n && text[i] !== ">") {
+        if (/[A-Za-z_:@#]/.test(text[i]) && !/[\w-]/.test(text[i - 1])) { let k = i; while (k < n && /[\w:@#.-]/.test(text[k])) k++; out.fill("at", i, k); i = k; continue; }
+        if (text[i] === '"' || text[i] === "'") { const qc = text[i]; let k = i + 1; while (k < n && text[k] !== qc) k++; out.fill("s", i, k + 1); i = k + 1; continue; }
+        i++;
+      }
+      continue;
+    }
+    if (text[i] === "&") { const m = /^&#?\w+;/.exec(text.slice(i)); if (m) { out.fill("n", i, i + m[0].length); i += m[0].length; continue; } }
     i++;
   }
   return out;
 }
-function lineHTML(text, lang, marks) {
+/* Markdown: headings, quotes, list markers, fences and inline code. */
+function scanMd(text, out) {
+  const m = /^(\s*)(#{1,6}\s|>|[-*+]\s|\d+[.)]\s|```|~~~)/.exec(text);
+  if (m) {
+    if (m[2][0] === "#") { out.fill("k", m[1].length); return out; }
+    if (m[2] === ">") { out.fill("cm", m[1].length); return out; }
+    if (m[2] === "```" || m[2] === "~~~") { out.fill("cm", m[1].length); return out; }
+    out.fill("n", m[1].length, m[1].length + m[2].length);
+  }
+  for (const c of text.matchAll(/`[^`]+`/g)) out.fill("s", c.index, c.index + c[0].length);
+  for (const c of text.matchAll(/\]\(([^)\s]+)\)/g)) out.fill("at", c.index + 2, c.index + 2 + c[1].length);
+  return out;
+}
+/* The new side of a file, scanned once in order so multi-line comments and strings colour every line they cover. */
+function fileTokens(f) {
+  if (f.toks || !f.lines) return f.toks;
+  let open = null;
+  f.toks = f.lines.map((line) => { const [t, o] = scan(line, f.hl, open); open = o; return t; });
+  return f.toks;
+}
+/* A line as HTML: syntax classes and flag marks. `n` is its new-side line number, when it has one. */
+function lineHTML(text, f, marks, n) {
   if (!text) return "";
-  const tok = lang === "text" ? new Array(text.length).fill("") : tokens(text, lang);
+  const known = n && f.lines?.[n - 1] === text ? fileTokens(f)?.[n - 1] : null;
+  const tok = known || scan(text, f.hl, null)[0];
   const mk = new Array(text.length).fill("");
   for (const [s, e, sev] of marks || []) for (let i = Math.max(0, s); i < Math.min(e, text.length); i++) if (!mk[i] || sev === "high") mk[i] = sev;
   let html = "", i = 0;
@@ -290,12 +477,12 @@ function renderBar() {
 function panelOpen() { return narrow() ? document.getElementById("app").classList.contains("panel-open") : S.panel; }
 
 /* Display options (the Aa menu): row colors, syntax, text size and wrapping, applied as attributes on the root. */
-const DISPLAY_DEFAULT = { add: "green", flag: "red", syntax: "on", size: "m", wrap: false };
+const DISPLAY_DEFAULT = { add: "green", flag: "red", syntax: "on", rows: "striped", size: "m", wrap: false };
 const DISPLAY = { ...DISPLAY_DEFAULT, ...store.get("display", {}) };
 const SWATCH = { green: "var(--add-rail)", blue: "#3b82f6", amber: "#e0a106", red: "var(--red)", orange: "#f08a24", violet: "#8b5cf6" };
 function applyDisplay() {
   const r = document.documentElement.dataset;
-  for (const k of ["add", "flag", "syntax", "size"]) if (DISPLAY[k] === DISPLAY_DEFAULT[k]) delete r[k]; else r[k] = DISPLAY[k];
+  for (const k of ["add", "flag", "syntax", "rows", "size"]) if (DISPLAY[k] === DISPLAY_DEFAULT[k]) delete r[k]; else r[k] = DISPLAY[k];
   if (DISPLAY.wrap) r.wrap = ""; else delete r.wrap;
 }
 applyDisplay();
@@ -303,11 +490,12 @@ const dispOpen = () => !!document.getElementById("display")?.classList.contains(
 function displayHTML() {
   const sw = (k, list) => `<div class="sw" role="radiogroup">${list.map((v) => `<button class="${DISPLAY[k] === v ? "on" : ""}" data-act="dset" data-k="${k}" data-v="${v}" role="radio" aria-checked="${DISPLAY[k] === v}" aria-label="${v === "none" ? "No color" : v}" data-tip="${v === "none" ? "No color" : v[0].toUpperCase() + v.slice(1)}" style="--sw:${SWATCH[v] || "transparent"}"></button>`).join("")}</div>`;
   const seg = (k, list) => `<div class="seg mini">${list.map(([v, label]) => `<button class="${String(DISPLAY[k]) === String(v) ? "on" : ""}" data-act="dset" data-k="${k}" data-v="${v}">${label}</button>`).join("")}</div>`;
-  const plain = DISPLAY.add === "none" && DISPLAY.flag === "none" && DISPLAY.syntax === "off";
+  const plain = DISPLAY.add === "none" && DISPLAY.flag === "none" && DISPLAY.syntax === "off" && DISPLAY.rows === "plain";
   return `<div class="dp-h">Display</div>
     <div class="dp-row"><span>Added lines</span>${sw("add", ["green", "blue", "amber", "none"])}</div>
     <div class="dp-row"><span>Flagged lines</span>${sw("flag", ["red", "orange", "violet", "none"])}</div>
-    <div class="dp-row"><span>Syntax</span>${seg("syntax", [["on", "Styled"], ["off", "Plain"]])}</div>
+    <div class="dp-row"><span>Syntax</span>${seg("syntax", [["on", "Colored"], ["off", "Plain"]])}</div>
+    <div class="dp-row"><span>Rows</span>${seg("rows", [["striped", "Striped"], ["plain", "Plain"]])}</div>
     <div class="dp-row"><span>Text size</span>${seg("size", [["s", "S"], ["m", "M"], ["l", "L"], ["xl", "XL"]])}</div>
     <div class="dp-row"><span>Wrap long lines</span>${seg("wrap", [[false, "Off"], [true, "On"]])}</div>
     <div class="dp-foot"><button class="btn ${plain ? "on" : ""}" data-act="dplain">Just the code</button><button class="btn" data-act="dreset">Reset</button></div>`;
@@ -385,6 +573,7 @@ function notesAfter(list) {
 
 function wholeFile(f, d) {
   const lines = f.lines, N = lines.length;
+  let z = 0;
   const added = new Set(), wasAt = new Map();
   for (const [o0, n0, , rows] of f.hunks) {
     let o = o0, n = n0;
@@ -413,8 +602,8 @@ function wholeFile(f, d) {
       }
     }
     const list = byLine[n] || [];
-    const cls = (added.has(n) ? " add" : "") + (list.length ? " flag" : "");
-    h += `<div class="r${cls}" id="L-${f.idx}-${n}"${sevAttr(list)}><span class="ln num">${n}</span><span class="c">${lineHTML(lines[n - 1], f.lang, marksFor(list))}</span></div>`;
+    const cls = (added.has(n) ? " add" : "") + (list.length ? " flag" : "") + (z++ % 2 ? " z" : "");
+    h += `<div class="r${cls}" id="L-${f.idx}-${n}"${sevAttr(list)}><span class="ln num">${n}</span><span class="c">${lineHTML(lines[n - 1], f, marksFor(list), n)}</span></div>`;
     h += notesAfter(list);
     n++;
   }
@@ -426,7 +615,7 @@ function wasHTML(f, at, rows) {
     const first = rows.find(([, t]) => t.trim()) || rows[0];
     return `<div class="was" data-act="was" data-key="${key}" data-tip="Show the removed lines"><span class="lbl">was</span><span class="num">${rows.length}</span><span class="prev">${esc((first[1] || "").trim())}</span></div>`;
   }
-  return `<div data-act="was" data-key="${key}">` + rows.map(([o, t]) => `<div class="r del"><span class="ln num">${o}</span><span class="c">${lineHTML(t, f.lang, [])}</span></div>`).join("") + `</div>`;
+  return `<div data-act="was" data-key="${key}">` + rows.map(([o, t]) => `<div class="r del"><span class="ln num">${o}</span><span class="c">${lineHTML(t, f, [])}</span></div>`).join("") + `</div>`;
 }
 function groupByLine(d, f) {
   const by = {};
@@ -438,12 +627,12 @@ function changesFile(f, d) {
   let h = "";
   for (const [o0, n0, section, rows] of f.hunks) {
     h += `<div class="r hunk"><span class="ln"></span><span class="ln"></span><span class="c">@@ −${o0} +${n0} @@ ${esc(section)}</span></div>`;
-    let o = o0, n = n0;
+    let o = o0, n = n0, z = 0;
     for (const row of rows) {
       const t = row[0], text = row.slice(1);
-      if (t === "-") { h += `<div class="r del"><span class="ln num">${o}</span><span class="ln"></span><span class="c">${lineHTML(text, f.lang, [])}</span></div>`; o++; continue; }
+      if (t === "-") { h += `<div class="r del${z++ % 2 ? " z" : ""}"><span class="ln num">${o}</span><span class="ln"></span><span class="c">${lineHTML(text, f, [])}</span></div>`; o++; continue; }
       const list = byLine[n] || [];
-      h += `<div class="r${t === "+" ? " add" : ""}${list.length ? " flag" : ""}" id="L-${f.idx}-${n}"${sevAttr(list)}><span class="ln num">${t === "+" ? "" : o}</span><span class="ln num">${n}</span><span class="c">${lineHTML(text, f.lang, marksFor(list))}</span></div>`;
+      h += `<div class="r${t === "+" ? " add" : ""}${list.length ? " flag" : ""}${z++ % 2 ? " z" : ""}" id="L-${f.idx}-${n}"${sevAttr(list)}><span class="ln num">${t === "+" ? "" : o}</span><span class="ln num">${n}</span><span class="c">${lineHTML(text, f, marksFor(list), n)}</span></div>`;
       h += notesAfter(list);
       if (t !== "+") o++;
       n++;
@@ -454,14 +643,14 @@ function changesFile(f, d) {
 function splitFile(f, d) {
   const byLine = groupByLine(d, f);
   let h = "";
-  const cell = (cls, num, text, marks) => `<span class="ln num">${num ?? ""}</span><span class="c ${cls}">${text === null ? "" : lineHTML(text, f.lang, marks)}</span>`;
+  const cell = (cls, num, text, marks, newSide) => `<span class="ln num">${num ?? ""}</span><span class="c ${cls}">${text === null ? "" : lineHTML(text, f, marks, newSide ? num : 0)}</span>`;
   for (const [o0, n0, section, rows] of f.hunks) {
     h += `<div class="r hunk"><span class="ln"></span><span class="c">@@ −${o0} +${n0} @@ ${esc(section)}</span><span class="ln"></span><span class="c"></span></div>`;
-    let o = o0, n = n0, i = 0;
+    let o = o0, n = n0, i = 0, z = 0;
     while (i < rows.length) {
       if (rows[i][0] === " ") {
         const list = byLine[n] || [];
-        h += `<div class="r" id="L-${f.idx}-${n}"${sevAttr(list)}>${cell("", o, rows[i].slice(1), [])}${cell(list.length ? "flag" : "", n, rows[i].slice(1), marksFor(list))}</div>` + notesAfter(list);
+        h += `<div class="r${z++ % 2 ? " z" : ""}" id="L-${f.idx}-${n}"${sevAttr(list)}>${cell("", o, rows[i].slice(1), [])}${cell(list.length ? "flag" : "", n, rows[i].slice(1), marksFor(list), true)}</div>` + notesAfter(list);
         o++; n++; i++; continue;
       }
       const dels = [], adds = [];
@@ -470,7 +659,7 @@ function splitFile(f, d) {
       for (let k = 0; k < Math.max(dels.length, adds.length); k++) {
         const hasL = k < dels.length, hasR = k < adds.length;
         const list = hasR ? byLine[n] || [] : [];
-        h += `<div class="r"${hasR ? ` id="L-${f.idx}-${n}"` : ""}${sevAttr(list)}>${hasL ? cell("del", o, dels[k], []) : cell("empty", null, null)}${hasR ? cell(list.length ? "flag" : "add", n, adds[k], marksFor(list)) : cell("empty", null, null)}</div>` + notesAfter(list);
+        h += `<div class="r${z++ % 2 ? " z" : ""}"${hasR ? ` id="L-${f.idx}-${n}"` : ""}${sevAttr(list)}>${hasL ? cell("del", o, dels[k], []) : cell("empty", null, null)}${hasR ? cell(list.length ? "flag" : "add", n, adds[k], marksFor(list), true) : cell("empty", null, null)}</div>` + notesAfter(list);
         if (hasL) o++;
         if (hasR) n++;
       }
@@ -554,7 +743,7 @@ async function renderRulesDoc() {
     const cap = S.focusRule ? 400 : 6;
     for (const [d, f] of hits.slice(0, cap)) {
       const it = ITEMS.find((x) => x.id === d.id);
-      h += `<div class="hit" data-act="jump" data-id="${esc(d.id)}" data-fid="${esc(f.fid)}"><span class="src">${lineHTML(f.text.trim(), f.file.lang, [])}</span><span class="where">${esc(f.path.split("/").pop())}:${f.line}</span>
+      h += `<div class="hit" data-act="jump" data-id="${esc(d.id)}" data-fid="${esc(f.fid)}"><span class="src">${lineHTML(f.text.trim(), f.file, [])}</span><span class="where">${esc(f.path.split("/").pop())}:${f.line}</span>
         <span class="chg">${it.number ? "#" + it.number + " " : ""}${esc(it.title)} · ${esc(f.path)}</span></div>`;
     }
     if (hits.length > cap) h += `<button class="fold" data-act="rule" data-rule="${r.id}">${hits.length - cap} more</button>`;
@@ -1251,7 +1440,7 @@ document.addEventListener("click", async (e) => {
     case "display": e.stopPropagation(); toggleDisplay(); break;
     case "retry": delete FAILED[t.dataset.id]; renderDoc(); break;
     case "dset": { const k = t.dataset.k, v = t.dataset.v; setDisplay({ [k]: k === "wrap" ? v === "true" : v }); break; }
-    case "dplain": setDisplay({ add: "none", flag: "none", syntax: "off" }); break;
+    case "dplain": setDisplay({ add: "none", flag: "none", syntax: "off", rows: "plain" }); break;
     case "dreset": setDisplay({ ...DISPLAY_DEFAULT }); break;
     case "gh-here": { const u = await githubLink(here()); if (u) openURL(u); break; }
     case "link-here": { const u = await githubLink(here()); if (u) copyText(u, "Link copied"); break; }
