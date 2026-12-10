@@ -91,6 +91,18 @@ redline build
 
 A group is a list of pull requests (read with `gh`), git ranges, or pairs of folders. Each change is diffed as `base...head`, so a PR in a stack shows only its own commits.
 
+## Mac app
+
+The Mac app is the same viewer in a window, with no config file. Add a repository and it lists the uncommitted work, the checked-out branch and other local branches ahead of `main`, and updates the open review as you save. Pull requests waiting on your review and your own open ones come from `gh`. Double-click a line, or use the button on a file's header, to open it in Cursor, VS Code, Zed or Xcode.
+
+```bash
+mac/build.sh
+open mac/build/Redline.app
+open -a "$PWD/mac/build/Redline.app" ~/code/my-app   # add a repository from a terminal
+```
+
+It needs macOS 14, Python 3.11 or newer, and for pull requests the GitHub CLI signed in (`gh auth login`).
+
 ## Reading the site
 
 - **Changes** lists each group with its flag count and a reviewed check. Opening a change shows its files, with a bar for how dense the flags are in each.

@@ -150,6 +150,21 @@ a.mark:hover .wm-dot { transform: rotate(-28deg) translateY(-1.5px); }
 .fh:hover .path { color: var(--ink); }
 .fh .path { font: 500 12.5px var(--mono); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .fh .path b { color: var(--ink); font-weight: 600; }
+/* The Mac app: the traffic lights sit at the left of the brand row, or of the header when the sidebar is closed. */
+.host:not(.fullscreen) .brand { padding-left: 84px; }
+.host:not(.fullscreen) .app.no-side .bar { padding-left: 92px; }
+.group > h2 .g-x { margin: -3px 4px -3px auto; width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--ink-3); cursor: pointer; opacity: 0; transition: opacity var(--fast); }
+.group:hover > h2 .g-x, .group > h2 .g-x:focus-visible { opacity: 1; }
+.group > h2 .g-x:hover { color: var(--ink); background: var(--line); }
+.group > h2 .g-x .icon { width: 12px; height: 12px; }
+.g-note { margin: 2px 16px 6px; font-size: 12px; line-height: 1.45; color: var(--ink-3); }
+.g-note code { font-size: 11px; }
+button.sf-new { border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 560; }
+.host-add { display: inline-flex; margin-top: 16px; padding: 0 16px; }
+.empty-state.reading { animation: reading 1.2s ease-in-out infinite alternate; }
+@keyframes reading { from { opacity: .45; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .empty-state.reading { animation: none; } }
+.fh-edit { margin-left: -4px; flex: none; }
 .fh .stat { margin-left: auto; display: flex; gap: 10px; align-items: center; color: var(--ink-3); font: 11.5px var(--mono); flex: none; }
 .fh .stat .plus { color: var(--add-ink); }
 .tag { font: 500 10.5px/16px var(--sans); padding: 0 6px; border-radius: 4px; background: var(--surface); color: var(--ink-2); }

@@ -1,4 +1,4 @@
-"""Command line: build the review site, list rules, or check files directly."""
+"""Command line: build the review site, list rules, check files directly, or analyze local changes as JSON."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 from .build import load_config, main_build
 from .engine import analyze_text
 from .rules import CATEGORIES, load_rules
+from .sources import SourceError
 
 SEV_ORDER = {"high": 0, "medium": 1, "low": 2}
 
@@ -69,6 +70,19 @@ def cmd_check(args) -> int:
     return 1 if worst <= threshold else 0
 
 
+def cmd_analyze(args) -> int:
+    from .local import analyze
+
+    spec = json.loads(Path(args.spec).read_text() if args.spec else sys.stdin.read())
+    try:
+        out = analyze(spec)
+    except SourceError as e:
+        print(f"redline: {e}", file=sys.stderr)
+        return 1
+    sys.stdout.write(json.dumps(out, separators=(",", ":"), ensure_ascii=False))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="redline", description="Review diffs with rules that explain themselves.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -82,7 +96,11 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("files", nargs="+")
     c.add_argument("--config", "-c")
     c.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="high")
+    a = sub.add_parser("analyze", help="review local changes and pull requests named by a JSON spec on stdin; print the viewer's data")
+    a.add_argument("--spec", help="read the spec from this file instead of stdin")
     args = p.parse_args(argv)
+    if args.cmd == "analyze":
+        return cmd_analyze(args)
     if args.cmd == "build":
         return main_build(Path(args.config), Path(args.out) if args.out else None)
     if args.cmd == "rules":

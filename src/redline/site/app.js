@@ -26,7 +26,14 @@ if (window.REDLINE_ICONS) document.body.insertAdjacentHTML("afterbegin", window.
    ?embed&view=split|whole|changes&panel=0&tab=rules&rule=<id>&explain=<rule>&export=agent|markdown|github */
 const Q = new URLSearchParams(location.search);
 const EMBED = Q.has("embed");
+/* The Mac app hosts the viewer in a web view: it supplies changes on request, keeps them live, and opens files in the user's editor. */
+const HOST = window.webkit?.messageHandlers?.redline || null;
+function openInEditor(fileIdx, line) {
+  const f = DATA[S.id]?.files[fileIdx];
+  if (HOST && f && f.status !== "deleted") HOST.postMessage({ type: "open", id: S.id, path: f.path, line: line || 1 });
+}
 if (EMBED) document.documentElement.classList.add("embed");
+if (HOST) document.documentElement.classList.add("host");
 
 /* Storage: per-viewer conveniences only. */
 const store = {
@@ -36,9 +43,35 @@ const store = {
 
 /* Change data arrives as data/<id>.js calling redline.load(...), which also works from file://. */
 const DATA = {};
+const FAILED = {};
 const waiting = {};
 window.redline = {
-  load(d) { DATA[d.id] = prepare(d); (waiting[d.id] || []).forEach((f) => f(DATA[d.id])); delete waiting[d.id]; },
+  load(d) { DATA[d.id] = prepare(d); delete FAILED[d.id]; (waiting[d.id] || []).forEach((f) => f(DATA[d.id])); delete waiting[d.id]; },
+  /* Host only: a change could not be read. */
+  fail(id, msg) { FAILED[id] = msg; (waiting[id] || []).forEach((f) => f(null)); delete waiting[id]; },
+  /* Host only: a row's counts once its change is read. */
+  row(r) {
+    for (const it of [...M.groups.flatMap((g) => g.items), ...ITEMS]) if (it.id === r.id) Object.assign(it, r, { pending: false });
+    renderSide(); if (S.id === r.id) renderBar();
+  },
+  /* Host only: the change list moved (a save, a commit, a new pull request). Changes in `details` replace loaded ones; `stale` ones reload. */
+  update({ groups, details = [], stale = [] }) {
+    M.groups = groups;
+    ITEMS.length = 0;
+    ITEMS.push(...groups.flatMap((g) => g.items.map((it) => ({ ...it, group: g.name }))));
+    for (const id of stale) { delete DATA[id]; delete FAILED[id]; }
+    for (const d of details) { DATA[d.id] = prepare(d); delete FAILED[d.id]; }
+    if (!ITEMS.some((x) => x.id === S.id)) {
+      const last = store.get("last", null), next = ITEMS.find((x) => x.id === last) || ITEMS[0];
+      if (next) openChange(next.id); else { S.id = null; render(); }
+      return;
+    }
+    if (details.some((d) => d.id === S.id) || stale.includes(S.id)) {
+      const sc = $("#scroller"), y = sc.scrollTop;
+      renderSide(); renderBar(); renderPanel();
+      renderDoc().then(() => { sc.scrollTop = y; renderSide(); renderBar(); renderPanel(); });
+    } else { renderSide(); renderBar(); }
+  },
 };
 (window.REDLINE_PRELOAD || []).forEach((d) => window.redline.load(d));
 function loadChange(id) {
@@ -46,7 +79,8 @@ function loadChange(id) {
     if (DATA[id]) return resolve(DATA[id]);
     const first = !waiting[id];
     (waiting[id] = waiting[id] || []).push(resolve);
-    if (first) {
+    if (first && HOST) HOST.postMessage({ type: "load", id });
+    else if (first) {
       const s = document.createElement("script");
       s.src = `data/${encodeURIComponent(id)}.js?v=${encodeURIComponent(M.built)}`;
       s.onerror = () => { (waiting[id] || []).forEach((f) => f(null)); delete waiting[id]; };
@@ -159,12 +193,13 @@ function renderSide() {
   if (S.tab === "changes") {
     for (const g of M.groups) {
       const done = g.items.filter((it) => S.reviewed[reviewKey(it)]).length;
-      h += `<div class="group"><h2><span>${esc(g.name)}</span><span class="num">${done}/${g.items.length}</span></h2>`;
+      const drop = HOST && g.repo ? `<button class="g-x" data-act="unrepo" data-repo="${esc(g.repo)}" aria-label="Remove ${esc(g.name)}" data-tip="Remove from redline">${icon("x", "sm")}</button>` : "";
+      h += `<div class="group"><h2><span>${esc(g.name)}</span>${drop}<span class="num">${done}/${g.items.length}</span></h2>${g.note ? `<p class="g-note">${md(g.note)}</p>` : ""}`;
       for (const it of g.items) {
         const n = itemCount(it), dn = !!S.reviewed[reviewKey(it)], sel = it.id === S.id;
         h += `<div class="item ${sel ? "sel" : ""} ${dn ? "done" : ""}" data-act="open" data-id="${esc(it.id)}" data-tip="${esc(it.title)}">
           <button class="check" data-act="review" data-id="${esc(it.id)}" aria-label="${dn ? "Mark unreviewed" : "Mark reviewed"}">${icon(dn ? "check-circle" : "circle", "sm")}</button>
-          <span class="t">${it.number ? `<b>#${it.number}</b>` : ""}${esc(it.title)}</span><span class="count ${n ? "hot" : ""}">${n}</span></div>`;
+          <span class="t">${it.number ? `<b>#${it.number}</b>` : ""}${esc(it.title)}</span><span class="count ${n ? "hot" : ""}">${it.pending ? "" : n}</span></div>`;
         if (sel && DATA[it.id]) h += treeHTML(DATA[it.id]);
       }
       h += `</div>`;
@@ -179,7 +214,7 @@ function renderSide() {
     }
     h += `</div>`;
   }
-  h += `<div class="side-foot">${M.home ? `<a class="sf-new" href="${esc(M.home)}">${icon("plus")}New review</a>` : ""}
+  h += `<div class="side-foot">${M.home ? `<a class="sf-new" href="${esc(M.home)}">${icon("plus")}New review</a>` : ""}${HOST ? `<button class="sf-new sf-add" data-act="add">${icon("plus")}Add repository</button>` : ""}
     <div class="sf-row"><button class="sf-keys" data-act="keys" aria-label="Keyboard shortcuts">${icon("keyboard")}Shortcuts<kbd>?</kbd></button><span class="sf-ver">v${esc(M.version)} · ${esc(M.built)}</span></div></div>`;
   side.innerHTML = h;
   slideSegs(side);
@@ -360,7 +395,7 @@ function fileHTML(f, d) {
   else body = mode === "whole" ? wholeFile(f, d) : mode === "split" ? splitFile(f, d) : changesFile(f, d);
   return `<section class="file ${folded ? "folded" : ""}" id="F-${f.idx}" data-f="${f.idx}">
     <div class="fh" data-act="fold" data-f="${f.idx}">${icon("caret-down", "sm chev")}<span class="path">${f.old ? esc(f.old) + " → " : ""}${parts.length ? esc(parts.join("/")) + "/" : ""}<b>${esc(name)}</b></span>${tag}
-    <span class="stat num">${n ? `<span class="count hot">${n}</span>` : ""}<span class="plus">+${f.add}</span><span>−${f.del}</span></span></div>
+    <span class="stat num">${n ? `<span class="count hot">${n}</span>` : ""}<span class="plus">+${f.add}</span><span>−${f.del}</span></span>${HOST && f.status !== "deleted" ? `<button class="ibtn fh-edit" data-act="edit" data-f="${f.idx}" aria-label="Open in editor" data-tip="Open in editor">${icon("arrow-square-out")}</button>` : ""}</div>
     <div class="code ${mode}">${body}</div></section>`;
 }
 
@@ -368,9 +403,14 @@ async function renderDoc() {
   const doc = $("#doc");
   if (S.tab === "rules") return renderRulesDoc();
   const it = ITEMS.find((x) => x.id === S.id);
-  if (!it) { doc.innerHTML = `<div class="empty-state">No changes in this build.</div>`; return; }
+  if (!it) {
+    doc.innerHTML = HOST ? `<div class="empty-state">Add a repository to review its uncommitted work and branches as you save.<br><button class="sf-new host-add" data-act="add">${icon("plus")}Add repository</button></div>`
+      : `<div class="empty-state">No changes in this build.</div>`;
+    return;
+  }
+  if (!DATA[it.id] && HOST) doc.innerHTML = `<div class="empty-state reading">Reading ${it.number ? `#${it.number} ` : ""}${esc(it.title)}…</div>`;
   const d = DATA[it.id] || (await loadChange(it.id));
-  if (!d) { doc.innerHTML = `<div class="empty-state">Could not load data/${esc(it.id)}.js</div>`; return; }
+  if (!d) { doc.innerHTML = `<div class="empty-state">${FAILED[it.id] ? esc(FAILED[it.id]) : `Could not load data/${esc(it.id)}.js`}</div>`; return; }
   if (S.id !== it.id) return;
   doc.innerHTML = d.files.length ? d.files.map((f) => fileHTML(f, d)).join("") : `<div class="empty-state">This change has no files.</div>`;
   markCurrent();
@@ -862,6 +902,7 @@ document.addEventListener("click", async (e) => {
   const fidOf = () => t.closest("[data-fid]")?.dataset.fid;
   switch (act) {
     case "open": openChange(t.dataset.id); break;
+    case "edit": { e.stopPropagation(); const f = +t.dataset.f; const first = DATA[S.id]?.findings.find((x) => x.file.idx === f && shown(x)); openInEditor(f, first?.line); break; }
     case "review": {
       e.stopPropagation();
       const it = ITEMS.find((x) => x.id === t.dataset.id);
@@ -908,6 +949,8 @@ document.addEventListener("click", async (e) => {
     case "jump": { const fid = t.dataset.fid; openChange(t.dataset.id); await loadChange(t.dataset.id); await renderDoc(); goto(fid); break; }
     case "export": openExport(); break;
     case "keys": keysHelp(); break;
+    case "add": HOST?.postMessage({ type: "add" }); break;
+    case "unrepo": e.stopPropagation(); HOST?.postMessage({ type: "unrepo", repo: t.dataset.repo }); break;
     case "theme": toggleTheme(); break;
     case "skin": cycleSkin(); break;
     case "close": closeModal(); break;
@@ -1058,4 +1101,31 @@ addEventListener("hashchange", () => { const id = decodeURIComponent(location.ha
     if (f) { S.open.add(f.fid); await renderDoc(); goto(f.fid); }
   });
   if (["agent", "markdown", "github"].includes(Q.get("export"))) { EXPORT.format = Q.get("export"); loadChange(first?.id).then(openExport); }
+}
+
+/* In the Mac app, double-clicking a line opens the file there. Split rows carry the new side's number last. */
+if (HOST) document.addEventListener("dblclick", (e) => {
+  const row = e.target.closest(".file .r, .file [id^='L-']");
+  const sec = row?.closest(".file");
+  if (!row || !sec) return;
+  const nums = [...row.querySelectorAll(".ln")].map((x) => parseInt(x.textContent, 10)).filter((x) => x > 0);
+  openInEditor(+sec.dataset.f, nums[nums.length - 1]);
+});
+
+/* The window has no title bar: the header and the brand row move it. Tell the host where they are and which parts are controls. */
+if (HOST) {
+  const box = (el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; };
+  let queued = false;
+  const send = () => {
+    queued = false;
+    const zones = [...document.querySelectorAll("#bar, #side .brand")].map(box);
+    const holes = [...document.querySelectorAll("#bar button, #bar a, #bar input, #bar select, #bar label, #side .brand button, #side .brand a, .grip")].map(box);
+    HOST.postMessage({ type: "chrome", zones, holes });
+  };
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(send); } };
+  new MutationObserver(queue).observe(document.getElementById("app"), { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+  addEventListener("resize", queue);
+  document.getElementById("side").addEventListener("scroll", queue, { passive: true });
+  queue();
+  HOST.postMessage({ type: "ready" });
 }
