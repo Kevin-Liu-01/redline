@@ -124,13 +124,15 @@ def hero_json(demo: dict) -> dict:
     flags = [{"line": line, "spans": spans, "rule": rule, "severity": sev[rule], "title": title[rule], "message": msg} for rule, line, _end, spans, msg, new in f["findings"] if new]
     # Small diff windows around each flagged line: the removed and added rows of its hunk, two before and one after.
     rows_all = []
-    for _old, new, _section, rows in f["hunks"]:
-        n = new
+    for old_start, new, _section, rows in f["hunks"]:
+        n, o = new, old_start
         for row in rows:
             tag, text = row[0], row[1:]
-            rows_all.append((tag, n if tag != "-" else None, text))
+            rows_all.append((tag, n if tag != "-" else None, o if tag != "+" else None, text))
             if tag != "-":
                 n += 1
+            if tag != "+":
+                o += 1
     snippets, seen = [], set()
     for fl in flags:
         if fl["line"] in seen:
@@ -138,16 +140,17 @@ def hero_json(demo: dict) -> dict:
         seen.add(fl["line"])
         at = next(i for i, r in enumerate(rows_all) if r[1] == fl["line"])
         window = rows_all[max(0, at - 2) : at + 2]
-        cut = min((len(t) - len(t.lstrip()) for _, _, t in window if t.strip()), default=0)
+        cut = min((len(t) - len(t.lstrip()) for _, _, _, t in window if t.strip()), default=0)
         spans = [sp for x in flags if x["line"] == fl["line"] for sp in x["spans"]]
         out = []
-        for tag, num, text in window:
+        for tag, num, old_num, text in window:
             t = text[cut:]
-            row = {"tag": tag, "n": num, "text": t[:54] + ("…" if len(t) > 54 else "")}
+            row = {"tag": tag, "n": num, "o": old_num, "text": t[:54] + ("…" if len(t) > 54 else "")}
             if num == fl["line"]:
                 row["spans"] = [[max(0, a - cut), min(54, b - cut)] for a, b in spans if b - cut > 0 and a - cut < 54]
             out.append(row)
-        snippets.append({"rule": fl["rule"], "title": fl["title"], "severity": fl["severity"], "line": fl["line"], "rows": out})
+        notes = [{"rule": x["rule"], "title": x["title"], "severity": x["severity"], "message": x["message"]} for x in flags if x["line"] == fl["line"]]
+        snippets.append({"rule": fl["rule"], "title": fl["title"], "severity": fl["severity"], "line": fl["line"], "rows": out, "notes": notes})
     return {"path": f["path"], "lines": [l[:76] for l in f["lines"]], "added": sorted(added), "flags": flags, "snippets": snippets}
 
 

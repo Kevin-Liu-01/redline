@@ -8,6 +8,7 @@ import { exploded } from "@/lib/iso";
 import { Intake } from "./intake";
 import { ProofScene } from "./proof-scene";
 import { DiffAreas } from "./diff-areas";
+import { heroDiffs } from "@/lib/hero-diffs";
 import { Lens } from "./lens";
 import { WinBrackets } from "@/components/win-brackets";
 
@@ -62,11 +63,12 @@ function LiveWindow({ src, title, open = src, short = false }: { src: string; ti
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const diffs = await heroDiffs();
   return (
     <main>
       <section className="hero" data-proof-windows>
-        <DiffAreas />
+        <DiffAreas cards={diffs.cards} css={diffs.css} />
         <WinBrackets />
         <Lens />
         <div className="hero-in">

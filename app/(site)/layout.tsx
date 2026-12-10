@@ -2,9 +2,10 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "../globals.css";
 import { LogoMark } from "@/components/logo";
-import { REPO, RULES, SITE, VERSION } from "@/lib/data";
+import { REPO, RULES, SITE } from "@/lib/data";
 import { mono, sans } from "@/lib/fonts";
 import { THEME_SCRIPT } from "@/lib/theme";
+import { SiteFoot } from "./site-foot";
 import { SiteNav } from "./site-nav";
 
 export const metadata: Metadata = {
@@ -58,15 +59,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         </header>
         {children}
         </div>
-        <footer className="foot">
-          <span>redline {VERSION}</span>
-          <a href={`${REPO}/blob/main/LICENSE`}>MIT</a>
-          <a href={`${REPO}/fork`}>Fork</a>
-          <a href={`${REPO}/archive/refs/heads/main.zip`}>Download</a>
-          <Link href="/llms.txt">llms.txt</Link>
-          <Link href="/rules.json">rules.json</Link>
-          <a href="https://www.kevinliu.studio">Kevin Liu</a>
-        </footer>
+        <SiteFoot />
       </body>
     </html>
   );
