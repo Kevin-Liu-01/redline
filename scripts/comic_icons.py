@@ -128,6 +128,14 @@ ICONS: dict[str, list[tuple[str, str]]] = {
         ("P", '<path d="M3.5 18.5h7l2 3h7l2-3h7v8.5a1.5 1.5 0 0 1-1.5 1.5h-22A1.5 1.5 0 0 1 3.5 27z"/>'),
         ("R", '<path d="M13 2.5h6v8h5l-8 8.5-8-8.5h5z"/>'),
     ],
+    "mac": [
+        ("P", '<rect x="5" y="5" width="22" height="15.5" rx="1.5"/>'),
+        ("K", '<path d="M7.6 7.6h16.8v10.3H7.6z"/>'),
+        ("kp", '<path d="M11.6 16.4v-3.1a2.4 2.4 0 0 1 2.4-2.4h1.6" stroke-width="2.1"/>'),
+        ("r", '<path d="M15.6 9.7h6.6v2.4h-6.6z" stroke-width=".01"/>'),
+        ("P", '<path d="M1.8 21.5h28.4l-2.6 5h-23.2z"/>'),
+        ("k", '<path d="M13 24h6" stroke-width="1.6"/>'),
+    ],
     "files": [
         ("P", '<path d="M7 3h12l7 7v19H7z"/>'),
         ("k", '<path d="M19 3v7h7" stroke-width="1.9"/>'),

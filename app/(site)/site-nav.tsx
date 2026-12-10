@@ -36,7 +36,7 @@ export function SiteNav({ repo, rules }: { repo: string; rules: number }) {
         <a href={repo} className="tt" aria-label="GitHub repository"><Icon name="github" /><span className="wide">GitHub</span></a>
         <ThemeToggle />
       </div>
-      <a href="/review?demo" className="tt tt-go"><Icon name="eye" /><span className="wide">Try the demo</span><span className="tt-k" aria-hidden="true">→</span></a>
+      <a href="/review?demo" className="tt tt-go"><Icon name="c-eye" className="cicon" /><span className="wide">Try the demo</span><span className="tt-k" aria-hidden="true">→</span></a>
     </nav>
   );
 }

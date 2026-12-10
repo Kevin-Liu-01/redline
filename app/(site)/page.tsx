@@ -61,8 +61,8 @@ function WhatItIs() {
         <h2 id="one-job">A superpowered <em>diff viewer</em>.</h2>
         <p>
           redline shows your change as whole files, then lints it the way a senior engineer reads it: the query inside a loop, the catch that swallows
-          the error, the <code>as any</code> an agent left behind. {RULES.length} antipatterns, each flagged with what is wrong, why it matters and what to
-          write instead.
+          the error, the <code>as any</code> an agent left behind. Redline watches for {RULES.length} antipatterns, each flagged with what is wrong, why it
+          matters and what to write instead.
         </p>
       </div>
       <SeniorRead />
