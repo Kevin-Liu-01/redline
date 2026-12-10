@@ -9,7 +9,7 @@ const ANALYZE = `curl -s ${SITE}/api/analyze \\
   -H 'content-type: application/json' \\
   -d "$(jq -n --arg diff "$(git diff main...HEAD)" '{changes: [{title: "My branch", diff: $diff}]}')"`;
 
-/** What "Get started with your agent" copies: a coding agent installs redline, reviews its branch with it, and keeps doing so. */
+/** What "Setup for Agents" copies: a coding agent installs redline, reviews its branch with it, and keeps doing so. */
 export const AGENT_START = [
   "Set up redline in this repository. redline is a superpowered diff viewer that lints for bad AI antipatterns, the ones a senior engineer would catch. Each flag says what is wrong, why it matters and what to write instead.",
   "",
