@@ -353,13 +353,7 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .tt-k { display: inline-block; width: 0; opacity: 0; transform: translateX(-6px); transition: width 220ms var(--ease), opacity 220ms var(--ease), transform 220ms var(--ease); }
 .tt-go:hover .tt-k { width: 1ch; opacity: 1; transform: none; }
 
-/* The header draws the red line: it grows across the top bar as you read down the page. */
 .top { position: sticky; }
-.top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--red); transform-origin: 0 50%; transform: scaleX(0); pointer-events: none; }
-@supports (animation-timeline: scroll()) {
-  .top::after { animation: read-line linear both; animation-timeline: scroll(root); }
-}
-@keyframes read-line { to { transform: scaleX(1); } }
 .theme-tt .i-sun { display: none; }
 :root[data-theme="dark"] .theme-tt .i-sun { display: block; } :root[data-theme="dark"] .theme-tt .i-moon { display: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme-tt .i-sun { display: block; } :root:not([data-theme="light"]) .theme-tt .i-moon { display: none; } }
