@@ -131,11 +131,14 @@ function lineHTML(text, lang, marks) {
   return html;
 }
 
+/* The redline mark, the same shapes as the site's (components/logo.tsx): an r on a tilted tile, its arm the red line. */
+const LOGO = '<svg class="logo-mark" viewBox="0 0 44 32" aria-hidden="true"><rect class="lm-tile" x="2" y="3" width="26" height="26" rx="1.5" transform="rotate(-5 15 16)"/><path class="lm-r" d="M8 26V17A7 7 0 0 1 15 10H18V16H16A2 2 0 0 0 14 18V26Z"/><rect class="lm-line" x="18" y="10" width="25" height="6"/></svg>';
+
 /* Side: inbox of change groups, file tree of the open change, or the rule list. */
 function itemCount(it) { let n = 0; for (const [rule, c] of Object.entries(it.counts)) if (RULES[rule] && !S.ruleOff.has(rule) && !S.sevOff.has(RULES[rule].severity)) n += c; return n; }
 function renderSide() {
   const side = $("#side");
-  let h = `<div class="brand"><span class="mark"><i></i>${esc(M.title)}</span>
+  let h = `<div class="brand"><span class="mark">${LOGO}${esc(M.title)}</span>
     <button class="ibtn" data-act="skin" title="Skin: ${skinName()} (s)" aria-label="Next skin, now ${skinName()}">${icon("palette")}</button>
     <button class="ibtn" data-act="theme" title="Theme (t)" aria-label="Toggle theme">${icon(isDark() ? "sun" : "moon")}</button></div>
     <div class="tabs" role="tablist"><button class="tab ${S.tab === "changes" ? "on" : ""}" data-act="tab" data-tab="changes" role="tab">${icon("git-pull-request", "sm")}Changes</button>

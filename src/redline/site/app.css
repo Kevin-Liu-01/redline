@@ -55,7 +55,8 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; padding: 0 4px; b
 .side { background: var(--surface); overflow-y: auto; min-height: 0; display: flex; flex-direction: column; min-width: 0; }
 .brand { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px 0 16px; flex: none; }
 .mark { display: flex; align-items: center; gap: 8px; font-weight: 640; font-size: 15px; letter-spacing: -.005em; margin-right: auto; }
-.mark i { display: block; width: 18px; height: 2px; background: var(--red); border-radius: 1px; box-shadow: 0 -5px 0 -0.5px var(--ink-3), 0 5px 0 -0.5px var(--ink-3); }
+.logo-mark { width: 33px; height: 24px; flex: none; overflow: visible; }
+.lm-tile { fill: var(--ink); } .lm-r { fill: var(--bg); } .lm-line { fill: var(--red); }
 .ibtn { width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 999px; color: var(--ink-2); transition: background var(--fast), color var(--fast); flex: none; }
 .ibtn:hover { background: var(--hover); color: var(--ink); }
 .ibtn.on { color: var(--ink); background: var(--select); }
@@ -298,7 +299,7 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 :root[data-skin="comic"] body { background: var(--paper) var(--bd-paper); }
 :root[data-skin="comic"] .side, :root[data-skin="comic"] .main, :root[data-skin="comic"] .panel, :root[data-skin="comic"] .bar, :root[data-skin="comic"] .panel-h { background: var(--sheet); }
 :root[data-skin="comic"] .bar, :root[data-skin="comic"] .brand, :root[data-skin="comic"] .panel-h { border-bottom: 0; }
-:root[data-skin="comic"] :is(.tab.on, .seg button.on, .btn, .btn:hover, .chip, .chip.off, .note, .modal, .r.cur, mark.hl, mark.hl.low, .dismiss-form input, .mark i) { box-shadow: none; }
+:root[data-skin="comic"] :is(.tab.on, .seg button.on, .btn, .btn:hover, .chip, .chip.off, .note, .modal, .r.cur, mark.hl, mark.hl.low, .dismiss-form input) { box-shadow: none; }
 @media (min-width: 981px) {
   :root[data-skin="comic"] .app { gap: 8px; padding: 8px; }
   :root[data-skin="comic"] .app.no-panel { gap: 8px 0; }
@@ -374,7 +375,7 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 :root[data-skin="mono"] .bar, :root[data-skin="mono"] .fh { border-bottom: 1px solid var(--line); }
 :root[data-skin="mono"] .mark { font-weight: 700; letter-spacing: 0; }
 :root[data-skin="mono"] .mark::before { content: "["; } :root[data-skin="mono"] .mark::after { content: "]"; }
-:root[data-skin="mono"] .mark i { display: none; }
+:root[data-skin="mono"] .mark .logo-mark { display: none; }
 :root[data-skin="mono"] .tab.on, :root[data-skin="mono"] .seg button.on { background: var(--ink); color: var(--bg); box-shadow: none; }
 :root[data-skin="mono"] .seg { background: none; box-shadow: inset 0 0 0 1px var(--line); }
 :root[data-skin="mono"] .btn { box-shadow: inset 0 0 0 1px var(--ink); background: none; }

@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "../globals.css";
-import { Icon } from "@/components/icon";
+import { LogoMark } from "@/components/logo";
 import { REPO, RULES, SITE, VERSION } from "@/lib/data";
 import { mono, sans } from "@/lib/fonts";
 import { THEME_SCRIPT } from "@/lib/theme";
-import { ThemeToggle } from "./theme-toggle";
+import { SiteNav } from "./site-nav";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -50,18 +50,10 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <header className="top">
           <div className="top-in">
             <Link href="/" className="mark" aria-label="redline home">
-              <i />
-              redline
+              <LogoMark />
+              <span className="wordmark">redline</span>
             </Link>
-            <nav aria-label="Main">
-              <Link href="/rules">Rules</Link>
-              <Link href="/docs">Docs</Link>
-              <a href={REPO} aria-label="GitHub repository">
-                <Icon name="github" />
-                <span className="wide">GitHub</span>
-              </a>
-              <ThemeToggle />
-            </nav>
+            <SiteNav repo={REPO} rules={RULES.length} />
           </div>
         </header>
         {children}

@@ -56,11 +56,6 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 /* Chrome */
 .top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 90%, transparent);  border-bottom: 1.5px solid var(--cel-ink); }
 .top-in { max-width: var(--page); margin: 0 auto; padding: 0 var(--gutter); height: 60px; display: flex; align-items: center; gap: 22px; }
-.mark { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 16px; text-decoration: none; margin-right: auto; }
-.mark i { display: block; width: 20px; height: 2px; background: var(--red); border-radius: 1px; }
-.top nav { display: flex; gap: 20px; align-items: center; }
-.top nav a { text-decoration: none; color: var(--ink-2); font-weight: 520; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
-.top nav a:hover, .top nav a[aria-current="page"] { color: var(--ink); }
 .ibtn { width: 32px; height: 32px; display: inline-grid; place-items: center; border: 0; background: none; border-radius: 8px; color: var(--ink-2); cursor: pointer; }
 .ibtn:hover { background: var(--hover); color: var(--ink); }
 .foot { max-width: var(--page); margin: 0 auto; padding: 56px var(--gutter) 48px; display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--ink-3); font-size: 13px; }
@@ -281,8 +276,6 @@ em .win .glyph { -webkit-text-stroke-color: color-mix(in srgb, var(--red) 45%, t
 
 @media (max-width: 860px) {
   .pair { grid-template-columns: 1fr; }
-  .top nav { gap: 14px; }
-  .top nav .wide { display: none; }
 }
 
 /* Rule pages: figure first */
@@ -331,6 +324,43 @@ a.chip-static:hover { background: var(--red); color: #fff; border-color: var(--r
 /* The gutter dots are pinned to the viewport so the sticky header and the page share one screen. */
 html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-attachment: fixed; }
 .top { border-bottom: 0; }
+.top-in { height: 64px; gap: 16px; }
+
+/* The mark: a lowercase r on a tilted ink tile; its arm is the red line. On hover the tile tips a little further. */
+.mark { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--ink); text-decoration: none; }
+.logo-mark { width: 44px; height: 32px; flex: none; overflow: visible; }
+.lm-tile { fill: var(--cap); transform-box: fill-box; transform-origin: 50% 50%; transform: rotate(-5deg); transition: transform 220ms var(--ease); }
+.mark:hover .lm-tile { transform: rotate(-11deg); }
+.lm-r { fill: var(--cap-ink); }
+.lm-line { fill: var(--red); }
+.wordmark { font-size: 21px; line-height: 1; font-weight: 600; letter-spacing: -.04em; padding-bottom: 2px; }
+
+/* Header tabs: flat sheets cut off square, like the panels below them. */
+.tabs-top { display: flex; align-items: center; gap: 4px; }
+.tt { height: 36px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; border: 0; background: var(--sheet); color: var(--ink); font: 500 14px var(--font-sans), sans-serif; text-decoration: none; cursor: pointer; clip-path: polygon(0 3px, 100% 0, 100% 100%, 0 100%); transition: background var(--fast), color var(--fast); }
+.tt:nth-child(even) { clip-path: polygon(0 0, 100% 3px, 100% 100%, 0 100%); }
+.tt:hover { background: var(--chip); }
+.tt[aria-current="page"] { background: var(--cap); color: var(--cap-ink); }
+.tt-n { font: 500 11px var(--font-mono), monospace; padding: 2px 5px; background: var(--chip); color: var(--ink-2); }
+.tt[aria-current="page"] .tt-n { background: var(--red); color: #fff; }
+.tt-sq { width: 36px; padding: 0; justify-content: center; }
+.tt-go { background: var(--red) var(--bd-splash); color: #fff; margin-left: 6px; font-weight: 560; }
+.tt-go:hover { background: var(--cap); color: var(--cap-ink); }
+.tt-go { --icon-tint: #161514; --icon-tint-o: .35; }
+.theme-tt .i-sun { display: none; }
+:root[data-theme="dark"] .theme-tt .i-sun { display: block; } :root[data-theme="dark"] .theme-tt .i-moon { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme-tt .i-sun { display: block; } :root:not([data-theme="light"]) .theme-tt .i-moon { display: none; } }
+@media (max-width: 640px) {
+  .top-in { gap: 8px; }
+  .tabs-top .wide, .tt-n { display: none; }
+  .tabs-top { gap: 3px; }
+  .tt { height: 34px; padding: 0 10px; }
+  .tt-sq { width: 34px; }
+  .tt-go { margin-left: 2px; }
+  .logo-mark { width: 38px; height: 28px; }
+  .mark { gap: 8px; }
+  .wordmark { font-size: 19px; }
+}
 
 /* Sheets. Each one is cut a little off square; the cut alternates so the gutters run at angles. */
 .panel-c { position: relative; border: 0; border-radius: 0; background: var(--sheet); overflow: hidden; }
