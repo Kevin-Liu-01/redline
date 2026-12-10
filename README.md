@@ -12,16 +12,17 @@
 
 # redline
 
-redline is code review with a senior engineer's eye. A senior engineer reading your change spots the antipatterns on sight: the query inside a loop, the catch that swallows the error, the test that mocks the code it tests, the `as any` hiding a bug. redline writes that judgment down as 148 rules and flags every one your change adds, as a comment that says what is wrong, why it matters and what to write instead.
+redline is a superpowered diff viewer that lints for bad AI antipatterns. It shows your change as whole files, then reads it the way a senior engineer would, spotting on sight the query inside a loop, the catch that swallows the error, the test that mocks the code it tests and the `as any` an agent left behind. That judgment is written down as 148 rules, and every flag says what is wrong, why it matters and what to write instead.
 
 The rules cover the classic code smells and what people complain about in AI-written code: swallowed errors, `as any`, comments that narrate the edit, placeholder code, tests that mock the thing they test, sequential awaits, N+1 loops, whole-row reads, string-built SQL, and the marks of generated UI. Every rule cites its sources in [docs/research.md](docs/research.md).
 
 ## Principles
 
-- **Judgment, written down.** Each rule is an antipattern a senior reviewer would call out, with the reasoning they would give and the sources behind it.
-- **Every flag explains itself.** What is wrong, why it matters, what to write instead. You learn the pattern, not just the fix.
-- **Only what you changed.** redline flags what the change adds. Problems already in the file wait in their own list.
-- **The same answer every time.** Rules are code with tests. No model guesses, so a rerun never changes its mind.
+- **A diff viewer first.** Whole files, not hunks, with the change marked in place, so you read code the way it will run.
+- **Knows the antipatterns.** Each rule is one a senior engineer would call out in review, with the reasoning they would give and the sources behind it.
+- **Says why, not just what.** What is wrong, why it matters, what to write instead. You learn the pattern, not just the fix.
+- **Reads only your change.** redline flags what the change adds. What was already in the file waits in its own list.
+- **Never changes its mind.** Rules are code with tests, not a model's guess. The same diff gets the same review.
 - **Quiet on purpose.** A noisy rule gets ignored, so a rule that flags good code gets fixed or cut.
 - **Hands off.** redline posts and commits nothing. You read the review, export it, or hand it to your agent.
 

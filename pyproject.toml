@@ -1,7 +1,7 @@
 [project]
 name = "redline"
 version = "0.1.0"
-description = "Code review with a senior engineer's eye: flags the antipatterns in a diff and explains each one."
+description = "A superpowered diff viewer that lints for AI antipatterns and explains every flag."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

@@ -84,7 +84,7 @@ def cmd_analyze(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="redline", description="Review diffs for the antipatterns a senior engineer would flag, each one explained.")
+    p = argparse.ArgumentParser(prog="redline", description="A superpowered diff viewer that lints for AI antipatterns, each flag explained.")
     sub = p.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build", help="build the static review site from a config")
     b.add_argument("--config", "-c", default="redline.config.json")

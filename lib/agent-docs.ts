@@ -9,6 +9,17 @@ const ANALYZE = `curl -s ${SITE}/api/analyze \\
   -H 'content-type: application/json' \\
   -d "$(jq -n --arg diff "$(git diff main...HEAD)" '{changes: [{title: "My branch", diff: $diff}]}')"`;
 
+/** What "Get started with your agent" copies: a coding agent installs redline, reviews its branch with it, and keeps doing so. */
+export const AGENT_START = [
+  "Set up redline in this repository. redline is a superpowered diff viewer that lints for bad AI antipatterns, the ones a senior engineer would catch. Each flag says what is wrong, why it matters and what to write instead.",
+  "",
+  `1. Install it: pip install git+${REPO} (it needs Python 3.11 or later and git).`,
+  `2. Read ${SITE}/llms.txt to learn what it checks.`,
+  "3. Review this branch against the repository's default branch: redline check $(git diff --name-only <default branch>...HEAD) --fail-on high",
+  `4. Fix every high finding, then the medium ones that apply. Each finding names its rule, and ${SITE}/rules/<rule> explains it.`,
+  "5. From now on, run that check after each change you make and before you say the work is done.",
+].join("\n");
+
 const SUMMARY = [
   "# redline",
   "",

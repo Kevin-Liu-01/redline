@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { LogoMark, Wordmark } from "@/components/logo";
 import { REPO, RULES, VERSION } from "@/lib/data";
+import { AgentStart } from "./agent-start";
 import { CopyLine } from "./copy-line";
+import { AGENT_START } from "@/lib/agent-docs";
 
 const COLS: { title: string; links: { href: string; label: string; ext?: boolean }[] }[] = [
   { title: "Product", links: [{ href: "/review", label: "Review a change" }, { href: "/review?demo", label: "Demo" }, { href: "/rules", label: `Rules (${RULES.length})` }, { href: "/docs", label: "Docs" }] },
@@ -15,8 +17,9 @@ export function SiteFoot() {
       <div className="foot-top">
         <div className="foot-brand">
           <Link href="/" className="mark" aria-label="redline home"><LogoMark /><Wordmark /></Link>
-          <p>Code review with a senior engineer's eye.</p>
+          <p>The superpowered diff viewer.</p>
           <CopyLine text={`pip install git+${REPO}`} />
+          <AgentStart prompt={AGENT_START} className="btn foot-agent" />
         </div>
         {COLS.map((c) => (
           <nav key={c.title} className="foot-col" aria-label={c.title}>

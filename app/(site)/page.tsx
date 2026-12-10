@@ -6,7 +6,7 @@ import { Win } from "@/components/page-head";
 import { CATEGORIES, REPO, RULES, RULE_BY_ID } from "@/lib/data";
 import { exploded } from "@/lib/iso";
 import { Intake } from "./intake";
-import { MacDownload } from "./mac-download";
+import { GetStarted } from "./get-started";
 import { ProofScene } from "./proof-scene";
 import { DiffAreas, DiffShowcase } from "./diff-areas";
 import { heroDiffs } from "@/lib/hero-diffs";
@@ -25,10 +25,10 @@ const ROWS = hero.lines.slice(0, 16).map((raw, i) => ({
 
 /* The principles redline is built on, as the README states them. */
 const PRINCIPLES = [
-  ["Judgment, written down", "Each rule is an antipattern a senior reviewer would call out, with their reasoning and its sources."],
-  ["Every flag explains itself", "What is wrong, why it matters, what to write instead. You learn the pattern, not just the fix."],
-  ["Only what you changed", "It flags what the change adds. Problems already in the file wait in their own list."],
-  ["The same answer every time", "Rules are code with tests. No model guesses, and nothing is posted or committed."],
+  ["Knows the antipatterns", "Each rule is one a senior engineer would call out in review, with their reasoning and its sources."],
+  ["Says why, not just what", "What is wrong, why it matters, what to write instead. You learn the pattern, not just the fix."],
+  ["Reads only your change", "It flags what the change adds. What was already in the file waits in its own list."],
+  ["Never changes its mind", "Rules are code with tests, not a model's guess. Same diff, same review, and nothing gets posted."],
 ] as const;
 
 /* A short function with three antipatterns a senior engineer would circle, marked the way redline marks them, with the note each one gets.
@@ -53,17 +53,16 @@ const READ_NOTES = [
   ["Empty catch", "The error disappears, and nothing tells you this failed."],
 ] as const;
 
-/** What redline is: a senior engineer's judgment about antipatterns, written down as rules, and the principles behind it. */
+/** What redline is: a diff viewer that lints for the antipatterns a senior engineer catches, and the principles behind it. */
 function WhatItIs() {
   return (
     <section className="panel-c shade p-one" aria-labelledby="one-job">
-      <span className="caption-c">What redline is</span>
       <div className="one-say">
-        <h2 id="one-job">The review a <em>senior engineer</em> would give.</h2>
+        <h2 id="one-job">A superpowered <em>diff viewer</em>.</h2>
         <p>
-          Senior engineers catch antipatterns on sight: the query inside a loop, the catch that swallows the error, the test that mocks the code it
-          tests. redline writes that judgment down as {RULES.length} rules and flags every one your change adds, with what is wrong, why it matters
-          and what to write instead.
+          redline shows your change as whole files, then lints it the way a senior engineer reads it: the query inside a loop, the catch that swallows
+          the error, the <code>as any</code> an agent left behind. {RULES.length} antipatterns, each flagged with what is wrong, why it matters and what to
+          write instead.
         </p>
       </div>
       <SeniorRead />
@@ -74,12 +73,15 @@ function WhatItIs() {
   );
 }
 
+/* The change added the loop and the try block, lines 3 to 10; the rest of the function was already there. */
+const READ_ADDED = new Set([3, 4, 5, 6, 7, 8, 9, 10]);
+
 function SeniorRead() {
   return (
     <figure className="sr" aria-label="A function with three antipatterns marked in red, and a senior engineer's note on each">
       <ol className="sr-sheet">
         {READ.map((line, i) => (
-          <li key={i} className={line.some(([, n]) => n) ? "hit" : undefined}>
+          <li key={i} className={line.some(([, n]) => n) ? "hit" : READ_ADDED.has(i + 1) ? "add" : undefined} data-add={READ_ADDED.has(i + 1) || undefined}>
             {line.map(([text, n], j) => (n ? <span key={j} className="sr-mark" data-n={n}>{text}</span> : text))}
           </li>
         ))}
@@ -147,7 +149,7 @@ export default async function Home() {
             <span className="line">Re<Win i={2} at="52% 58%">a</Win>d the <em>red<Win i={3} at="62% 52%">l</Win>ine</em>.</span>
           </h1>
           <Intake />
-          <MacDownload />
+          <GetStarted />
         </div>
       </section>
 

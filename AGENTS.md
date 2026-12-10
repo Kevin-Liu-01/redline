@@ -2,7 +2,7 @@
 
 Notes for coding agents working on redline. People should start at [README.md](README.md).
 
-redline is code review with a senior engineer's eye: each rule is an antipattern a senior reviewer would call out, and every flag says what is wrong, why it matters and what to write instead. The principles in the README's "Principles" section decide what belongs in a rule and what doesn't.
+redline is a superpowered diff viewer that lints for bad AI antipatterns: each rule is one a senior engineer would call out, and every flag says what is wrong, why it matters and what to write instead. The principles in the README's "Principles" section decide what belongs in a rule and what doesn't.
 
 ## What lives where
 
