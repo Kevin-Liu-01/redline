@@ -113,7 +113,8 @@ export function Lens() {
   useEffect(() => {
     if (open === null) return;
     const c = bigCanvas.current;
-    if (c) { const r = c.getBoundingClientRect(); const dpr = Math.min(2, devicePixelRatio || 1); c.width = r.width * dpr; c.height = r.height * dpr; }
+    // Layout size, not the rect: the panel is still scaling in when this runs.
+    if (c) { const dpr = Math.min(2, devicePixelRatio || 1); c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr; }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
       if (e.key === "ArrowRight" || e.key === "j") setOpen((i) => (i === null ? i : (i + 1) % lines.length));

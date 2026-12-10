@@ -52,6 +52,7 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 .icon { width: 16px; height: 16px; fill: currentColor; flex: none; }
 .num { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+:root.restyling *, :root.restyling *::before, :root.restyling *::after { transition: none !important; }
 
 /* Chrome */
 .top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 90%, transparent);  border-bottom: 1.5px solid var(--cel-ink); }

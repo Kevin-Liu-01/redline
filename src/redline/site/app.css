@@ -49,6 +49,7 @@ code, kbd, .mono { font-family: var(--mono); font-size: 12px; }
 kbd { border: 1px solid var(--line); border-bottom-width: 2px; padding: 0 4px; border-radius: 3px; color: var(--ink-2); }
 .num { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+:root.restyling *:not(.toast, .toast *), :root.restyling *::before, :root.restyling *::after { transition: none !important; }
 
 .app { display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--panel); grid-template-rows: minmax(0, 1fr); height: 100dvh; overflow: hidden; }
 .app.no-panel { grid-template-columns: var(--side) minmax(0, 1fr) 0; }

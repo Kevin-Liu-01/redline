@@ -684,13 +684,21 @@ function keysHelp() {
    page's head script, from ?skin= or the saved choice; plain means no data-skin at all. */
 const SKINS = ["plain", "comic", "mono"];
 function skinName() { return document.documentElement.dataset.skin || "plain"; }
+/* A new skin or theme recolors every control at once; their colour transitions would all run on top of the repaint,
+   so they are off for the frame it lands in. */
+function restyle(apply) {
+  const root = document.documentElement;
+  root.classList.add("restyling");
+  apply();
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("restyling")));
+}
 function cycleSkin() {
   const next = SKINS[(SKINS.indexOf(skinName()) + 1) % SKINS.length];
-  if (next === "plain") delete document.documentElement.dataset.skin; else document.documentElement.dataset.skin = next;
+  restyle(() => { if (next === "plain") delete document.documentElement.dataset.skin; else document.documentElement.dataset.skin = next; });
   store.set("skin", next); renderSide(); drawRail(); toast(`Skin: ${next}`);
 }
 function isDark() { const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
-function toggleTheme() { const next = isDark() ? "light" : "dark"; document.documentElement.dataset.theme = next; store.set("theme", next); renderSide(); drawRail(); }
+function toggleTheme() { const next = isDark() ? "light" : "dark"; restyle(() => { document.documentElement.dataset.theme = next; }); store.set("theme", next); renderSide(); drawRail(); }
 
 /* ---------------------------------------------------------------------------------------------------------------
    Feel. One easing family (a critically damped spring and a strong ease-out, in app.css), and four habits:

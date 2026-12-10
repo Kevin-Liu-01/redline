@@ -253,16 +253,28 @@ export function ProofScene() {
       // Focus: the lens panel asks for one flagged line; the camera eases onto it and back.
       let focus: { x: number; z: number; strike: number } | null = null, fk = 0;
       const FOCUS_H = 17;
-      const heroEl = document.querySelector("[data-proof-windows]");
-      // Snapshots of the print fill the headline's letter windows while the hero is on screen.
+      const heroEl = document.querySelector<HTMLElement>("[data-proof-windows]");
+      // Snapshots of the print fill the headline's letter windows while the hero is on screen. The image is encoded
+      // off the main thread and decoded before it swaps in, and only the hero restyles, so no frame waits on it.
+      let shooting = false, disposed = false, shotUrl = "";
       const snapshot = (now: number) => {
-        if (!heroVisible || focus || fk > 0.01 || now - lastShot < 2200) return;
+        if (shooting || !heroEl || !heroVisible || focus || fk > 0.01 || now - lastShot < 2200) return;
         lastShot = now;
-        try {
-          const root = document.documentElement.style;
-          root.setProperty("--proof-img", `url(${canvas.toDataURL("image/webp", 0.7)})`);
-          root.setProperty("--proof-size", "760px auto");
-        } catch { /* unsupported */ }
+        shooting = true;
+        canvas.toBlob((blob) => {
+          if (!blob || disposed) { shooting = false; return; }
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.src = url;
+          img.decode().then(() => {
+            if (disposed) return URL.revokeObjectURL(url);
+            const style = heroEl.style;
+            style.setProperty("--proof-img", `url(${url})`);
+            style.setProperty("--proof-size", "760px auto");
+            if (shotUrl) URL.revokeObjectURL(shotUrl);
+            shotUrl = url;
+          }, () => URL.revokeObjectURL(url)).finally(() => { shooting = false; });
+        }, "image/webp", 0.7);
       };
       const t0 = performance.now();
       const STROKE = 1.5;
@@ -332,6 +344,8 @@ export function ProofScene() {
       document.addEventListener("visibilitychange", kick);
 
       dispose = () => {
+        disposed = true;
+        if (shotUrl) URL.revokeObjectURL(shotUrl);
         cancelAnimationFrame(raf);
         delete host.__proofFocus;
         io.disconnect(); ro.disconnect(); mo.disconnect();
