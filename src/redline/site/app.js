@@ -10,143 +10,6 @@ const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const cicon = (cat) => `<svg class="cicon" aria-hidden="true"><use href="#i-c-${cat}"/></svg>`;
-const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
-const narrow = () => matchMedia("(max-width: 980px)").matches;
-/* The comic loader (loader.css): code prints in, the pen strikes line 4, a stamp lands. The site's components/loader.tsx draws the same. */
-const LOADER_LINES = [58, 82, 44, 74, 66, 36];
-/* A still comic panel for the doc's empty and error states: the same sheet as the loader, a stamp, a caption and a line. */
-const sceneHTML = ({ cap, title, body = "", stamp = "", actions = "" }) => `<div class="scene"><div class="scene-art" aria-hidden="true"><div class="rl-sheet still" style="--f:3">${LOADER_LINES.map((w, i) => `<i class="${i === 3 ? "f" : ""}" style="--w:${w}%;--i:${i}"></i>`).join("")}</div>${stamp ? `<b class="scene-stamp ${stamp}">${icon(stamp === "ok" ? "check" : "x")}</b>` : ""}</div>
-  <span class="rl-cap"><span>${esc(cap)}</span></span><h2>${title}</h2>${body ? `<p>${body}</p>` : ""}${actions ? `<div class="scene-acts">${actions}</div>` : ""}</div>`;
-const loaderHTML = (label, cls = "") => `<div class="rl-load ${cls}" role="status"><div class="rl-sheet" aria-hidden="true" style="--f:3">${LOADER_LINES.map((w, i) => `<i class="${i === 3 ? "f" : ""}" style="--w:${w}%;--i:${i}"></i>`).join("")}<b class="rl-stamp"></b></div><span class="rl-cap"><span>${esc(label)}</span><span class="rl-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></span></div>`;
-
-/* Hosts that embed the viewer (the web app) load this script on an empty page; it builds its own shell. */
-if (!document.getElementById("app")) {
-  document.body.insertAdjacentHTML("afterbegin", `<div class="app" id="app"><aside class="side" id="side" aria-label="Changes"></aside>
-    <main class="main" id="main"><header class="bar" id="bar"></header><div class="scroller" id="scroller" tabindex="-1"><div class="doc" id="doc"></div></div>
-    <canvas class="rail" id="rail" aria-label="Map of changes and flags" role="img"></canvas><div class="peek" id="peek" aria-hidden="true"></div></main><aside class="panel" id="panel" aria-label="Findings"></aside><div class="grip" id="grip-side" role="separator" aria-orientation="vertical" aria-label="Resize the changes sidebar" tabindex="0"></div><div class="grip" id="grip-panel" role="separator" aria-orientation="vertical" aria-label="Resize the findings panel" tabindex="0"></div></div>
-    <div class="scrim" id="scrim"></div><dialog class="modal" id="modal"></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div><div class="tip" id="tip" role="tooltip"></div>`);
-}
-if (window.REDLINE_ICONS) document.body.insertAdjacentHTML("afterbegin", window.REDLINE_ICONS);
-
-/* Embeds (the site's home page) set the starting state in the URL and never read or write this browser's saved state:
-   ?embed&view=split|whole|changes&panel=0&tab=rules&rule=<id>&explain=<rule>&export=agent|markdown|github */
-const Q = new URLSearchParams(location.search);
-const EMBED = Q.has("embed");
-/* The Mac app hosts the viewer in a web view: it supplies changes on request, keeps them live, and opens files in the user's editor. */
-const HOST = window.webkit?.messageHandlers?.redline || null;
-function openInEditor(fileIdx, line) {
-  const f = DATA[S.id]?.files[fileIdx];
-  if (HOST && f && f.status !== "deleted") HOST.postMessage({ type: "open", id: S.id, path: f.path, line: line || 1 });
-}
-/* A request the host answers later: the promise settles when it calls redline.reply with this number. */
-const CALLS = new Map();
-let callN = 0;
-function ask(type, body) {
-  return new Promise((ok, no) => { const cb = ++callN; CALLS.set(cb, [ok, no]); HOST.postMessage({ type, cb, ...body }); });
-}
-if (EMBED) document.documentElement.classList.add("embed");
-if (HOST) document.documentElement.classList.add("host");
-
-/* Storage: per-viewer conveniences only. */
-const store = {
-  get(k, d) { if (EMBED) return d; try { const v = localStorage.getItem("rl:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { if (EMBED) return; try { localStorage.setItem("rl:" + k, JSON.stringify(v)); } catch { /* private mode */ } },
-};
-
-/* Change data arrives as data/<id>.js calling redline.load(...), which also works from file://. */
-const DATA = {};
-const FAILED = {};
-const waiting = {};
-window.redline = {
-  load(d) { DATA[d.id] = prepare(d); delete FAILED[d.id]; (waiting[d.id] || []).forEach((f) => f(DATA[d.id])); delete waiting[d.id]; },
-  /* Host only: a change could not be read. */
-  fail(id, msg) { FAILED[id] = msg; (waiting[id] || []).forEach((f) => f(null)); delete waiting[id]; },
-  /* Host only: work under way with nothing to show yet, such as reading a repository just added. */
-  busy(label) { $("#doc").innerHTML = loaderHTML(label); },
-  /* Host only: the answer to ask(). */
-  reply(cb, err, value) { const c = CALLS.get(cb); CALLS.delete(cb); if (c) { if (err) c[1](new Error(err)); else c[0](value); } },
-  /* Host only: a row's counts once its change is read. */
-  row(r) {
-    for (const it of [...M.groups.flatMap((g) => g.items), ...ITEMS]) if (it.id === r.id) Object.assign(it, r, { pending: false });
-    renderSide(); if (S.id === r.id) renderBar();
-  },
-  /* Host only: the change list moved (a save, a commit, a new pull request). Changes in `details` replace loaded ones; `stale` ones reload. */
-  update({ groups, details = [], stale = [], setup }) {
-    M.groups = groups;
-    if (setup !== undefined) M.setup = setup;
-    ITEMS.length = 0;
-    ITEMS.push(...groups.flatMap((g) => g.items.map((it) => ({ ...it, group: g.name }))));
-    for (const id of stale) { delete DATA[id]; delete FAILED[id]; }
-    for (const d of details) { DATA[d.id] = prepare(d); delete FAILED[d.id]; }
-    // The welcome stays up until a repository is added, whatever else arrives.
-    if (S.id === null && M.setup) { renderSide(); renderDoc(); return; }
-    if (!ITEMS.some((x) => x.id === S.id)) {
-      const last = store.get("last", null), next = ITEMS.find((x) => x.id === last) || ITEMS[0];
-      if (next) openChange(next.id); else { S.id = null; render(); }
-      return;
-    }
-    if (details.some((d) => d.id === S.id) || stale.includes(S.id)) {
-      const sc = $("#scroller"), y = sc.scrollTop;
-      renderSide(); renderBar(); renderPanel();
-      renderDoc().then(() => { sc.scrollTop = y; renderSide(); renderBar(); renderPanel(); });
-    } else { renderSide(); renderBar(); }
-  },
-};
-(window.REDLINE_PRELOAD || []).forEach((d) => window.redline.load(d));
-function loadChange(id) {
-  return new Promise((resolve) => {
-    if (DATA[id]) return resolve(DATA[id]);
-    const first = !waiting[id];
-    (waiting[id] = waiting[id] || []).push(resolve);
-    if (first && HOST) HOST.postMessage({ type: "load", id });
-    else if (first) {
-      const s = document.createElement("script");
-      s.src = `data/${encodeURIComponent(id)}.js?v=${encodeURIComponent(M.built)}`;
-      s.onerror = () => { (waiting[id] || []).forEach((f) => f(null)); delete waiting[id]; };
-      document.head.appendChild(s);
-    }
-  });
-}
-
-function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
-
-function prepare(d) {
-  d.findings = [];
-  d.files.forEach((f, fi) => {
-    f.idx = fi;
-    f.hl = grammarOf(f.path);
-    f.diffLines = new Set();  // new-side lines GitHub accepts review comments on
-    for (const [, n0, , rows] of f.hunks) { let n = n0; for (const row of rows) if (row[0] !== "-") f.diffLines.add(n++); }
-    const seen = {};
-    f.findings.forEach(([rule, line, end, spans, msg, added]) => {
-      if (!RULES[rule]) return;
-      const text = f.lines ? f.lines[line - 1] ?? "" : "";
-      const base = `${f.path}|${rule}|${hash(text.trim())}`;
-      seen[base] = (seen[base] || 0) + 1;
-      d.findings.push({ fid: `${base}|${seen[base]}`, rule, r: RULES[rule], file: f, path: f.path, line, end, spans, msg, added: !!added, text });
-    });
-  });
-  return d;
-}
-
-/* State */
-const S = {
-  id: null, tab: "changes", view: store.get("view", "whole"), comments: store.get("comments", true), panel: store.get("panel", true),
-  sideOn: store.get("side", true), sideW: store.get("sideW", null), panelW: store.get("panelW", null),
-  showOld: store.get("showOld", false), ruleOff: new Set(store.get("ruleOff", [])), sevOff: new Set(store.get("sevOff", [])),
-  dismissed: store.get("dismissed", {}), reviewed: store.get("reviewed", {}), open: new Set(), expanded: new Set(), wasOpen: new Set(),
-  folded: new Set(), cur: null, focusRule: null, ruleScope: "hits", dismissing: null,
-};
-if (["whole", "split", "changes"].includes(Q.get("view"))) S.view = Q.get("view");
-if (Q.get("panel") === "0") S.panel = false;
-const save = () => {
-  store.set("view", S.view); store.set("comments", S.comments); store.set("panel", S.panel); store.set("showOld", S.showOld);
-  store.set("side", S.sideOn); store.set("sideW", S.sideW); store.set("panelW", S.panelW);
-  store.set("ruleOff", [...S.ruleOff]); store.set("sevOff", [...S.sevOff]); store.set("dismissed", S.dismissed); store.set("reviewed", S.reviewed);
-};
-const reviewKey = (it) => `${it.id}@${it.key}`;
-const isOn = (f) => !S.ruleOff.has(f.rule) && !S.sevOff.has(f.r.severity) && (f.added || S.showOld);
-const shown = (f) => isOn(f) && !S.dismissed[f.fid];
 
 /*
  * Syntax colour. Each language is a small grammar: comment and string delimiters, keywords and literals, and a few
@@ -381,6 +244,144 @@ function lineHTML(text, f, marks, n) {
   }
   return html;
 }
+
+const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+const narrow = () => matchMedia("(max-width: 980px)").matches;
+/* The comic loader (loader.css): code prints in, the pen strikes line 4, a stamp lands. The site's components/loader.tsx draws the same. */
+const LOADER_LINES = [58, 82, 44, 74, 66, 36];
+/* A still comic panel for the doc's empty and error states: the same sheet as the loader, a stamp, a caption and a line. */
+const sceneHTML = ({ cap, title, body = "", stamp = "", actions = "" }) => `<div class="scene"><div class="scene-art" aria-hidden="true"><div class="rl-sheet still" style="--f:3">${LOADER_LINES.map((w, i) => `<i class="${i === 3 ? "f" : ""}" style="--w:${w}%;--i:${i}"></i>`).join("")}</div>${stamp ? `<b class="scene-stamp ${stamp}">${icon(stamp === "ok" ? "check" : "x")}</b>` : ""}</div>
+  <span class="rl-cap"><span>${esc(cap)}</span></span><h2>${title}</h2>${body ? `<p>${body}</p>` : ""}${actions ? `<div class="scene-acts">${actions}</div>` : ""}</div>`;
+const loaderHTML = (label, cls = "") => `<div class="rl-load ${cls}" role="status"><div class="rl-sheet" aria-hidden="true" style="--f:3">${LOADER_LINES.map((w, i) => `<i class="${i === 3 ? "f" : ""}" style="--w:${w}%;--i:${i}"></i>`).join("")}<b class="rl-stamp"></b></div><span class="rl-cap"><span>${esc(label)}</span><span class="rl-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></span></div>`;
+
+/* Hosts that embed the viewer (the web app) load this script on an empty page; it builds its own shell. */
+if (!document.getElementById("app")) {
+  document.body.insertAdjacentHTML("afterbegin", `<div class="app" id="app"><aside class="side" id="side" aria-label="Changes"></aside>
+    <main class="main" id="main"><header class="bar" id="bar"></header><div class="scroller" id="scroller" tabindex="-1"><div class="doc" id="doc"></div></div>
+    <canvas class="rail" id="rail" aria-label="Map of changes and flags" role="img"></canvas><div class="peek" id="peek" aria-hidden="true"></div></main><aside class="panel" id="panel" aria-label="Findings"></aside><div class="grip" id="grip-side" role="separator" aria-orientation="vertical" aria-label="Resize the changes sidebar" tabindex="0"></div><div class="grip" id="grip-panel" role="separator" aria-orientation="vertical" aria-label="Resize the findings panel" tabindex="0"></div></div>
+    <div class="scrim" id="scrim"></div><dialog class="modal" id="modal"></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div><div class="tip" id="tip" role="tooltip"></div>`);
+}
+if (window.REDLINE_ICONS) document.body.insertAdjacentHTML("afterbegin", window.REDLINE_ICONS);
+
+/* Embeds (the site's home page) set the starting state in the URL and never read or write this browser's saved state:
+   ?embed&view=split|whole|changes&panel=0&tab=rules&rule=<id>&explain=<rule>&export=agent|markdown|github */
+const Q = new URLSearchParams(location.search);
+const EMBED = Q.has("embed");
+/* The Mac app hosts the viewer in a web view: it supplies changes on request, keeps them live, and opens files in the user's editor. */
+const HOST = window.webkit?.messageHandlers?.redline || null;
+function openInEditor(fileIdx, line) {
+  const f = DATA[S.id]?.files[fileIdx];
+  if (HOST && f && f.status !== "deleted") HOST.postMessage({ type: "open", id: S.id, path: f.path, line: line || 1 });
+}
+/* A request the host answers later: the promise settles when it calls redline.reply with this number. */
+const CALLS = new Map();
+let callN = 0;
+function ask(type, body) {
+  return new Promise((ok, no) => { const cb = ++callN; CALLS.set(cb, [ok, no]); HOST.postMessage({ type, cb, ...body }); });
+}
+if (EMBED) document.documentElement.classList.add("embed");
+if (HOST) document.documentElement.classList.add("host");
+
+/* Storage: per-viewer conveniences only. */
+const store = {
+  get(k, d) { if (EMBED) return d; try { const v = localStorage.getItem("rl:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { if (EMBED) return; try { localStorage.setItem("rl:" + k, JSON.stringify(v)); } catch { /* private mode */ } },
+};
+
+/* Change data arrives as data/<id>.js calling redline.load(...), which also works from file://. */
+const DATA = {};
+const FAILED = {};
+const waiting = {};
+window.redline = {
+  load(d) { DATA[d.id] = prepare(d); delete FAILED[d.id]; (waiting[d.id] || []).forEach((f) => f(DATA[d.id])); delete waiting[d.id]; },
+  /* Host only: a change could not be read. */
+  fail(id, msg) { FAILED[id] = msg; (waiting[id] || []).forEach((f) => f(null)); delete waiting[id]; },
+  /* Host only: work under way with nothing to show yet, such as reading a repository just added. */
+  busy(label) { $("#doc").innerHTML = loaderHTML(label); },
+  /* Host only: the answer to ask(). */
+  reply(cb, err, value) { const c = CALLS.get(cb); CALLS.delete(cb); if (c) { if (err) c[1](new Error(err)); else c[0](value); } },
+  /* Host only: a row's counts once its change is read. */
+  row(r) {
+    for (const it of [...M.groups.flatMap((g) => g.items), ...ITEMS]) if (it.id === r.id) Object.assign(it, r, { pending: false });
+    renderSide(); if (S.id === r.id) renderBar();
+  },
+  /* Host only: the change list moved (a save, a commit, a new pull request). Changes in `details` replace loaded ones; `stale` ones reload. */
+  update({ groups, details = [], stale = [], setup }) {
+    M.groups = groups;
+    if (setup !== undefined) M.setup = setup;
+    ITEMS.length = 0;
+    ITEMS.push(...groups.flatMap((g) => g.items.map((it) => ({ ...it, group: g.name }))));
+    for (const id of stale) { delete DATA[id]; delete FAILED[id]; }
+    for (const d of details) { DATA[d.id] = prepare(d); delete FAILED[d.id]; }
+    // The welcome stays up until a repository is added, whatever else arrives.
+    if (S.id === null && M.setup) { renderSide(); renderDoc(); return; }
+    if (!ITEMS.some((x) => x.id === S.id)) {
+      const last = store.get("last", null), next = ITEMS.find((x) => x.id === last) || ITEMS[0];
+      if (next) openChange(next.id); else { S.id = null; render(); }
+      return;
+    }
+    if (details.some((d) => d.id === S.id) || stale.includes(S.id)) {
+      const sc = $("#scroller"), y = sc.scrollTop;
+      renderSide(); renderBar(); renderPanel();
+      renderDoc().then(() => { sc.scrollTop = y; renderSide(); renderBar(); renderPanel(); });
+    } else { renderSide(); renderBar(); }
+  },
+};
+(window.REDLINE_PRELOAD || []).forEach((d) => window.redline.load(d));
+function loadChange(id) {
+  return new Promise((resolve) => {
+    if (DATA[id]) return resolve(DATA[id]);
+    const first = !waiting[id];
+    (waiting[id] = waiting[id] || []).push(resolve);
+    if (first && HOST) HOST.postMessage({ type: "load", id });
+    else if (first) {
+      const s = document.createElement("script");
+      s.src = `data/${encodeURIComponent(id)}.js?v=${encodeURIComponent(M.built)}`;
+      s.onerror = () => { (waiting[id] || []).forEach((f) => f(null)); delete waiting[id]; };
+      document.head.appendChild(s);
+    }
+  });
+}
+
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+
+function prepare(d) {
+  d.findings = [];
+  d.files.forEach((f, fi) => {
+    f.idx = fi;
+    f.hl = grammarOf(f.path);
+    f.diffLines = new Set();  // new-side lines GitHub accepts review comments on
+    for (const [, n0, , rows] of f.hunks) { let n = n0; for (const row of rows) if (row[0] !== "-") f.diffLines.add(n++); }
+    const seen = {};
+    f.findings.forEach(([rule, line, end, spans, msg, added]) => {
+      if (!RULES[rule]) return;
+      const text = f.lines ? f.lines[line - 1] ?? "" : "";
+      const base = `${f.path}|${rule}|${hash(text.trim())}`;
+      seen[base] = (seen[base] || 0) + 1;
+      d.findings.push({ fid: `${base}|${seen[base]}`, rule, r: RULES[rule], file: f, path: f.path, line, end, spans, msg, added: !!added, text });
+    });
+  });
+  return d;
+}
+
+/* State */
+const S = {
+  id: null, tab: "changes", view: store.get("view", "whole"), comments: store.get("comments", true), panel: store.get("panel", true),
+  sideOn: store.get("side", true), sideW: store.get("sideW", null), panelW: store.get("panelW", null),
+  showOld: store.get("showOld", false), ruleOff: new Set(store.get("ruleOff", [])), sevOff: new Set(store.get("sevOff", [])),
+  dismissed: store.get("dismissed", {}), reviewed: store.get("reviewed", {}), open: new Set(), expanded: new Set(), wasOpen: new Set(),
+  folded: new Set(), cur: null, focusRule: null, ruleScope: "hits", dismissing: null,
+};
+if (["whole", "split", "changes"].includes(Q.get("view"))) S.view = Q.get("view");
+if (Q.get("panel") === "0") S.panel = false;
+const save = () => {
+  store.set("view", S.view); store.set("comments", S.comments); store.set("panel", S.panel); store.set("showOld", S.showOld);
+  store.set("side", S.sideOn); store.set("sideW", S.sideW); store.set("panelW", S.panelW);
+  store.set("ruleOff", [...S.ruleOff]); store.set("sevOff", [...S.sevOff]); store.set("dismissed", S.dismissed); store.set("reviewed", S.reviewed);
+};
+const reviewKey = (it) => `${it.id}@${it.key}`;
+const isOn = (f) => !S.ruleOff.has(f.rule) && !S.sevOff.has(f.r.severity) && (f.added || S.showOld);
+const shown = (f) => isOn(f) && !S.dismissed[f.fid];
 
 /* The redline mark, the same shapes as the site's (components/logo.tsx): an r on a tilted tile, its arm the red line. */
 const WORDMARK = '<svg class="wordmark" viewBox="0 0 100.2 28" aria-hidden="true"><path fill="currentColor" d="M0 26H4V17.5C4 15.01 6.01 13 8.5 13H11.6V9H8.5C3.81 9 0 12.81 0 17.5ZM30.6 17.5C30.6 17.21 30.59 16.92 30.56 16.63C30.56 16.62 30.55 16.61 30.55 16.6C30.1 12.33 26.49 9 22.1 9C17.41 9 13.6 12.81 13.6 17.5C13.6 22.19 17.41 26 22.1 26C25.51 26 28.45 23.99 29.8 21.1H24.8C24.05 21.67 23.11 22 22.1 22C20.22 22 18.6 20.84 17.93 19.2H30.43C30.52 18.78 30.57 18.34 30.59 17.9C30.6 17.77 30.6 17.63 30.6 17.5ZM17.69 16.6C18.11 14.55 19.92 13 22.1 13C24.28 13 26.09 14.55 26.51 16.6H17.69ZM45.6 26H49.6V2L45.6 4.2V10.29C44.29 9.47 42.75 9 41.1 9C36.41 9 32.6 12.81 32.6 17.5C32.6 22.19 36.41 26 41.1 26C42.75 26 44.29 25.53 45.6 24.71ZM45.6 17.5C45.6 19.99 43.59 22 41.1 22C38.61 22 36.6 19.99 36.6 17.5C36.6 15.01 38.61 13 41.1 13C43.59 13 45.6 15.01 45.6 17.5ZM51.6 26H55.6V2L51.6 4.2ZM80.6 17.5C80.6 12.81 76.79 9 72.1 9C67.41 9 63.6 12.81 63.6 17.5V26H67.6V17.5C67.6 15.01 69.61 13 72.1 13C74.59 13 76.6 15.01 76.6 17.5V26H80.6ZM99.6 17.5C99.6 17.21 99.59 16.92 99.56 16.63C99.56 16.62 99.55 16.61 99.55 16.6C99.1 12.33 95.49 9 91.1 9C86.41 9 82.6 12.81 82.6 17.5C82.6 22.19 86.41 26 91.1 26C94.51 26 97.45 23.99 98.8 21.1H93.8C93.05 21.67 92.11 22 91.1 22C89.22 22 87.6 20.84 86.93 19.2H99.43C99.52 18.78 99.57 18.34 99.59 17.9C99.6 17.77 99.6 17.63 99.6 17.5ZM86.69 16.6C87.11 14.55 88.92 13 91.1 13C93.28 13 95.09 14.55 95.51 16.6H86.69Z"/><g class="wm-i"><rect x="57.6" y="9" width="4" height="17"/><rect class="wm-dot" x="57" y="1.4" width="5.2" height="5.2"/></g></svg>';

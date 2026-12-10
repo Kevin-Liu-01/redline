@@ -7,6 +7,8 @@ import { type ChangeInput, fetchPullRequest, pullRequestUrls } from "@/lib/githu
 import { saveReview } from "@/lib/store";
 
 const LOOKS_LIKE_DIFF = /^(diff --git |--- |Index: |From [0-9a-f]{40} )/m;
+/** What Review shows with the box empty: a pull request on redline itself that stays open as the demo. */
+const DEMO_PR = "https://github.com/Kevin-Liu-01/redline/pull/3";
 
 /** Everything the page accepts ends up here: dropped files, pasted text, dragged or typed pull request links. */
 export function Intake() {
@@ -96,12 +98,12 @@ export function Intake() {
           rows={text.includes("\n") ? 6 : 1}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey || !text.includes("\n"))) { e.preventDefault(); run({ text }); } }}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey || !text.includes("\n"))) { e.preventDefault(); run({ text: text.trim() || DEMO_PR }); } }}
           placeholder="Pull request link or diff"
           aria-label="Pull request links or a diff"
           spellCheck={false}
         />
-        <button className="btn red pill-go" disabled={busy} onClick={() => run({ text })}>
+        <button className="btn red pill-go" disabled={busy} onClick={() => run({ text: text.trim() || DEMO_PR })}>
           {busy ? "Reading" : "Review"}
         </button>
       </div>
