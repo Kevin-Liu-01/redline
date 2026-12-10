@@ -3,7 +3,7 @@ import hero from "@/app/_data/hero.json";
 import { Icon } from "@/components/icon";
 import { Iso } from "@/components/iso";
 import { Win } from "@/components/page-head";
-import { REPO, RULES } from "@/lib/data";
+import { CATEGORIES, REPO, RULES } from "@/lib/data";
 import { exploded } from "@/lib/iso";
 import { Intake } from "./intake";
 import { ProofScene } from "./proof-scene";
@@ -29,8 +29,18 @@ const WAYS = [
   { href: `${REPO}/archive/refs/heads/main.zip`, icon: "download-simple", label: "Download" },
 ];
 
+/* What the rules catch, by category, largest first; each bar split by severity so the share of likely bugs shows at a glance. */
+const SEVS = ["high", "medium", "low"] as const;
+const CATCH = Object.entries(CATEGORIES)
+  .map(([id, label]) => {
+    const rs = RULES.filter((r) => r.category === id);
+    return { id, label, n: rs.length, by: SEVS.map((s) => rs.filter((r) => r.severity === s).length) };
+  })
+  .filter((c) => c.n > 0)
+  .sort((a, b) => b.n - a.n || b.by[0] - a.by[0]);
+const MOST = CATCH[0].n;
+
 export default function Home() {
-  const high = RULES.filter((r) => r.severity === "high").length;
   return (
     <main>
       <section className="hero" data-proof-windows>
@@ -57,11 +67,20 @@ export default function Home() {
           <Iso className="layers-iso" items={exploded(ROWS, ["code", "diff", "flags", "comments"], { code: "Code", diff: "Diff", flags: "Flags", comments: "Comments" })} label={`${hero.path} as four stacked layers: code, diff, flags and comments`} />
         </section>
 
-        <section className="panel-c dotted p-nums" aria-label="Numbers">
-          <span className="caption-c red">By the numbers</span>
-          <span><b className="num">{RULES.length}</b>rules</span>
-          <span><b className="num red">{high}</b>high</span>
-          <span><b className="num">0</b>stored</span>
+        <section className="panel-c p-nums" aria-label={`What the ${RULES.length} rules catch, by category and severity`}>
+          <span className="caption-c">What {RULES.length} rules catch</span>
+          <ul className="catch">
+            {CATCH.map((c) => (
+              <li key={c.id} title={`${c.label}: ${c.by[0]} likely bugs, ${c.by[1]} worth fixing, ${c.by[2]} smells`}>
+                <span className="catch-l">{c.label}</span>
+                <span className="catch-bar" style={{ width: `${(c.n / MOST) * 100}%` }}>
+                  {c.by.map((k, i) => (k ? <i key={SEVS[i]} className={SEVS[i]} style={{ flexGrow: k }} /> : null))}
+                </span>
+                <b>{c.n}</b>
+              </li>
+            ))}
+          </ul>
+          <p className="catch-key"><span><i className="high" />likely bug</span><span><i className="medium" />worth fixing</span><span><i className="low" />smell</span></p>
         </section>
 
         <section className="panel-c p-live" aria-label="The review screen, live on the demo changes">

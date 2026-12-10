@@ -342,7 +342,7 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .comic-page > .panel-c:nth-child(4n) { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--cut))); }
 
 /* Caption labels: comic lettering on a tilted ink tab. */
-.caption-c { position: absolute; left: 14px; top: 14px; z-index: 2; padding: 5px 11px 6px; background: var(--cap); color: var(--cap-ink); font-weight: 800; font-size: 12.5px; line-height: 1.2; letter-spacing: .07em; text-transform: uppercase; transform: rotate(-1.6deg); transform-origin: 0 100%; }
+.caption-c { position: absolute; left: 14px; top: 14px; z-index: 2; padding: 5px 11px 6px; background: var(--cap); color: var(--cap-ink); font-weight: 680; font-size: 12.5px; line-height: 1.2; letter-spacing: .07em; text-transform: uppercase; transform: rotate(-1.6deg); transform-origin: 0 100%; }
 .caption-c.red { background: var(--red); color: #fff; }
 .caption-c.static { position: static; display: inline-block; }
 
@@ -371,7 +371,7 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .drop.over .pill { background: var(--chip) var(--bd-red); }
 .pill-go { border-radius: 2px; }
 .diff-area { border: 0; border-radius: 0; background: var(--chip); }
-.da-head { border-bottom: 0; background: var(--cap); color: var(--cap-ink); font-weight: 700; }
+.da-head { border-bottom: 0; background: var(--cap); color: var(--cap-ink); font-weight: 560; }
 .da-head * { color: inherit; }
 .da-row mark, .lr-row mark { box-shadow: none; text-decoration: underline 2px var(--red); text-underline-offset: 3px; }
 .diff-area.high .da-row mark { background: var(--dot-red); }
@@ -381,13 +381,21 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .p-proof .proof-stage { position: absolute; inset: 0; }
 .p-layers { grid-column: span 4; display: grid; place-items: center; padding: 50px 14px 18px; }
 .p-layers .layers-iso { width: 100%; max-width: none; }
-/* The numbers are a splash panel: red ink, heavy dots, skewed figures. */
-.p-nums { grid-column: span 4; display: grid; align-content: center; gap: 4px; padding: 56px 24px 30px; color: #fff; }
-.p-nums.panel-c, .p-nums.panel-c.dotted { background: var(--red) var(--bd-splash); }
-.p-nums .caption-c, .p-nums .caption-c.red { background: var(--cap); color: var(--cap-ink); }
-.p-nums span { display: flex; align-items: baseline; gap: 12px; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .86); }
-.p-nums b { display: inline-block; font-size: clamp(48px, 5.4vw, 80px); line-height: .92; color: #fff; font-weight: 800; letter-spacing: -.045em; transform: skewX(-9deg); }
-.p-nums b.red { color: #161514; }
+/* What the rules catch: a splash panel, red ink and heavy dots, one bar per category split by severity. */
+.p-nums { grid-column: span 4; display: grid; align-content: center; gap: 14px; padding: 58px 22px 20px; color: #fff; }
+.p-nums.panel-c { background: var(--red) var(--bd-splash); }
+.p-nums .caption-c { background: var(--cap); color: var(--cap-ink); }
+.catch { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.catch li { display: grid; grid-template-columns: 8.6em minmax(0, 1fr) 2.2ch; align-items: center; gap: 10px; font-size: 13px; line-height: 1.25; }
+.catch-l { color: rgba(255, 255, 255, .9); font-weight: 460; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.catch-bar { display: flex; height: 12px; min-width: 4px; transform: skewX(-14deg); }
+.catch-bar i, .catch-key i { display: block; background: #fff; }
+.catch-bar i.high, .catch-key i.high { background: #161514; }
+.catch-bar i.low, .catch-key i.low { background: rgba(255, 255, 255, .45); }
+.catch li b { text-align: right; font-weight: 560; font-variant-numeric: tabular-nums; }
+.catch-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 2px 0 0; font-size: 12px; color: rgba(255, 255, 255, .86); }
+.catch-key span { display: inline-flex; align-items: center; gap: 6px; }
+.catch-key i { width: 14px; height: 9px; transform: skewX(-14deg); }
 .p-live { grid-column: span 12; }
 .p-live .live-frame { border: 0; border-radius: 0; background: none; }
 .p-live .live-frame > .c { display: none; }
@@ -395,7 +403,7 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .live-dots i { background: var(--cap); width: 11px; height: 11px; }
 .live-dots i:first-child { background: var(--red); }
 .p-tiles { grid-column: span 12; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); }
-.p-tiles .tile { border: 0; border-radius: 0; background: var(--sheet); padding: 28px 8px; }
+.p-tiles .tile { border: 0; border-radius: 0; background: var(--sheet); padding: 28px 8px; font-weight: 480; }
 .p-tiles .tile + .tile { border-left: 0; }
 .p-tiles .tile:nth-child(odd) { clip-path: polygon(0 0, 100% 6px, 100% 100%, 0 100%); }
 .p-tiles .tile:nth-child(even) { clip-path: polygon(0 6px, 100% 0, 100% 100%, 0 100%); }
@@ -410,6 +418,11 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
   .p-proof { min-height: 380px; }
   .p-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* The home page sets lighter than the inner pages: the giant line, the layer labels and the tiles. */
+.hero .giant { font-weight: 420; letter-spacing: -.045em; }
+.hero .pill-go { font-weight: 520; }
+.p-layers .iso-label { font-weight: 460; }
 
 /* Inner pages */
 .page-head { padding-top: clamp(36px, 7vh, 72px); }
@@ -459,6 +472,30 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .p-bad pre, .p-good pre { border: 0; background: var(--chip); }
 @media (max-width: 980px) {
   .p-fig, .p-text, .p-bad, .p-good, .p-src, .p-off { grid-column: span 12; }
+}
+
+/* Docs: the sections as a page of panels */
+.docs-page { max-width: var(--page); margin: 0 auto; padding: var(--gap) var(--gutter) 40px; }
+.docs-page .pillnav { grid-column: span 12; justify-self: center; margin: 0; top: 60px; padding: 6px; background: var(--paper) var(--bd-paper); background-attachment: fixed; }
+.p-dochead { grid-column: span 12; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 12px; padding: 8px 28px 20px; }
+.p-dochead .page-head { padding: 28px 0; }
+.p-dochead .ways-iso { width: 100%; max-width: 640px; margin: 0 auto; }
+.doc-p { max-width: none; padding: 58px 24px 26px; scroll-margin-top: 124px; }
+.doc-p.s4 { grid-column: span 4; } .doc-p.s5 { grid-column: span 5; } .doc-p.s6 { grid-column: span 6; } .doc-p.s7 { grid-column: span 7; } .doc-p.s12 { grid-column: span 12; }
+.doc-p > h2.caption-c { margin: 0; font-size: 12.5px; font-weight: 680; line-height: 1.2; letter-spacing: .07em; }
+.doc-p > :nth-child(2) { margin-top: 0; }
+.doc-p > :last-child { margin-bottom: 0; }
+.doc-p ul { padding-left: 18px; }
+.doc-p pre { background: var(--chip); overflow-x: auto; }
+.doc-p table { background: none; }
+.doc-p h3 { margin: 22px 0 6px; }
+.docs-page .pillnav a { padding: 8px 11px; font-size: 13px; }
+.keys { list-style: none; margin: 0; padding: 0 !important; columns: 2; column-gap: 20px; }
+.keys li { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; break-inside: avoid; font-size: 14px; }
+.keys kbd { flex: none; min-width: 3.6em; }
+@media (max-width: 980px) {
+  .p-dochead { grid-template-columns: 1fr; }
+  .doc-p.s4, .doc-p.s5, .doc-p.s6, .doc-p.s7 { grid-column: span 12; }
 }
 
 /* Lens and its panel */
