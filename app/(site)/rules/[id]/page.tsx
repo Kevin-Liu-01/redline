@@ -37,7 +37,7 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
         <h1 className="giant md">{r.title}</h1>
         <div className="meta-row">
           <span><span className={`sev ${r.severity}`} />{r.severity}</span>
-          <span>{CATEGORIES[r.category]}</span>
+          <span><Icon name={`c-${r.category}`} className="cicon" />{CATEGORIES[r.category]}</span>
           <code>{r.id}</code>
         </div>
       </section>

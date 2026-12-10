@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Icon } from "@/components/icon";
 
 type Row = { id: string; title: string; severity: "high" | "medium" | "low"; category: string; why: string; languages: string[] };
 
@@ -29,7 +30,7 @@ export function RuleList({ rows, categories, glyphs }: { rows: Row[]; categories
         if (!list.length) return null;
         return (
           <section className="cat" key={cat} id={cat}>
-            <h2>{glyphs[cat]}<span>{label}</span><span className="num">{list.length}</span></h2>
+            <h2>{glyphs[cat]}<Icon name={`c-${cat}`} className="cicon cat-icon" /><span>{label}</span><span className="num">{list.length}</span></h2>
             {list.map((r) => (
               <Link key={r.id} href={`/rules/${r.id}`} className="rule-row" prefetch={false} title={r.why}>
                 <span className={`sev ${r.severity}`} aria-label={r.severity} />

@@ -93,11 +93,11 @@ export function Intake() {
         </button>
       </div>
       <div className="drop-meta">
-        <button className="meta-link" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="file-code" />Files</button>
+        <button className="meta-link" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="c-files" className="cicon" />Files</button>
         <input ref={fileRef} type="file" accept=".diff,.patch,.txt,text/plain" multiple hidden onChange={(e) => run({ files: [...(e.target.files ?? [])] })} />
-        <a className="meta-link" href="/review?demo"><Icon name="eye" />Demo</a>
+        <a className="meta-link" href="/review?demo"><Icon name="c-eye" className="cicon" />Demo</a>
         <details className="token">
-          <summary className="meta-link"><Icon name="shield-warning" />Token</summary>
+          <summary className="meta-link"><Icon name="c-key" className="cicon" />Token</summary>
           <input
             className="field mono"
             type="password"

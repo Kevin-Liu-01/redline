@@ -33,7 +33,7 @@ export function heroDiffs() {
         const { prerenderedHTML: html } = await preloadPatchDiff({
           patch: patchFor(hero.path, rows),
           annotations: [{ side: "additions", lineNumber: s.line, metadata: null }],
-          options: { diffStyle: "unified", disableFileHeader: true, hunkSeparators: "simple", diffIndicators: "bars", lineDiffType: "word-alt", overflow: "scroll" },
+          options: { diffStyle: "unified", disableFileHeader: true, hunkSeparators: "simple", diffIndicators: "classic", lineDiffType: "word-alt", overflow: "scroll" },
         });
         // Split the shared core stylesheet off the card's own markup (its theme rules and the code).
         const start = html.indexOf("<style data-core-css");

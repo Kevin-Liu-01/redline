@@ -145,9 +145,9 @@ def hero_json(demo: dict) -> dict:
         out = []
         for tag, num, old_num, text in window:
             t = text[cut:]
-            row = {"tag": tag, "n": num, "o": old_num, "text": t[:54] + ("…" if len(t) > 54 else "")}
+            row = {"tag": tag, "n": num, "o": old_num, "text": t[:76] + ("…" if len(t) > 76 else "")}
             if num == fl["line"]:
-                row["spans"] = [[max(0, a - cut), min(54, b - cut)] for a, b in spans if b - cut > 0 and a - cut < 54]
+                row["spans"] = [[max(0, a - cut), min(76, b - cut)] for a, b in spans if b - cut > 0 and a - cut < 76]
             out.append(row)
         notes = [{"rule": x["rule"], "title": x["title"], "severity": x["severity"], "message": x["message"]} for x in flags if x["line"] == fl["line"]]
         snippets.append({"rule": fl["rule"], "title": fl["title"], "severity": fl["severity"], "line": fl["line"], "rows": out, "notes": notes})

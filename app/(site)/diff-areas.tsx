@@ -56,7 +56,7 @@ function markSpans(line: Element, raw: number[][]) {
   }
 }
 
-function PierreCode({ card, css, children }: { card: HeroCard; css: string; children: React.ReactNode }) {
+export function PierreCode({ card, css, children }: { card: HeroCard; css: string; children: React.ReactNode }) {
   const attach = useCallback((el: HTMLDivElement | null) => {
     if (!el || el.shadowRoot) return;
     const root = el.attachShadow({ mode: "open" });
@@ -130,6 +130,22 @@ export function DiffAreas({ cards, css }: { cards: HeroCard[]; css: string }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** One hero card at reading size with its comment open: the home page's "every flag says why" panel. */
+export function DiffShowcase({ card, css }: { card: HeroCard; css: string }) {
+  return (
+    <div className="da-show">
+      <div className="da-head"><span className={`sev ${card.severity}`} /><span className="da-rule">{hero.path}</span><span className="da-where">line {card.line}</span></div>
+      <PierreCode card={card} css={css}>
+        <div slot={`annotation-additions-${card.line}`} className="da-note">
+          <div className="da-note-in">
+            {card.notes.map((x) => <p key={x.rule}><span className={`sev ${x.severity}`} /><span><b>{x.title}.</b> {tick(x.message)}</span></p>)}
+          </div>
+        </div>
+      </PierreCode>
     </div>
   );
 }

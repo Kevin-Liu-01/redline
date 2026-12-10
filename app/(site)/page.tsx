@@ -3,11 +3,11 @@ import hero from "@/app/_data/hero.json";
 import { Icon } from "@/components/icon";
 import { Iso } from "@/components/iso";
 import { Win } from "@/components/page-head";
-import { CATEGORIES, REPO, RULES } from "@/lib/data";
+import { CATEGORIES, REPO, RULES, RULE_BY_ID } from "@/lib/data";
 import { exploded } from "@/lib/iso";
 import { Intake } from "./intake";
 import { ProofScene } from "./proof-scene";
-import { DiffAreas } from "./diff-areas";
+import { DiffAreas, DiffShowcase } from "./diff-areas";
 import { heroDiffs } from "@/lib/hero-diffs";
 import { Lens } from "./lens";
 import { WinBrackets } from "@/components/win-brackets";
@@ -22,12 +22,12 @@ const ROWS = hero.lines.slice(0, 16).map((raw, i) => ({
 }));
 
 const WAYS = [
-  { href: "/rules", icon: "list-checks", label: "Rules" },
-  { href: "/docs#cli", icon: "code", label: "CLI" },
-  { href: "/docs#api", icon: "lightning", label: "API" },
-  { href: "/docs#agents", icon: "robot", label: "Agents" },
-  { href: `${REPO}/fork`, icon: "git-pull-request", label: "Fork" },
-  { href: `${REPO}/archive/refs/heads/main.zip`, icon: "download-simple", label: "Download" },
+  { href: "/rules", icon: "c-rules", label: "Rules" },
+  { href: "/docs#cli", icon: "c-cli", label: "CLI" },
+  { href: "/docs#api", icon: "c-api", label: "API" },
+  { href: "/docs#agents", icon: "c-agents", label: "Agents" },
+  { href: `${REPO}/fork`, icon: "c-fork", label: "Fork" },
+  { href: `${REPO}/archive/refs/heads/main.zip`, icon: "c-download", label: "Download" },
 ];
 
 /* What the rules catch, by category, largest first; each bar split by severity so the share of likely bugs shows at a glance. */
@@ -42,17 +42,15 @@ const CATCH = Object.entries(CATEGORIES)
 const MOST = CATCH[0].n;
 
 /* More of the review screen, each one live and set to one state through the viewer's embed parameters. */
-const SHOTS = [
-  { caption: "Side by side", span: 7, q: "view=split&panel=0#overdue-job", title: "Split view: the old and new file side by side, flags struck in red" },
-  { caption: "Why and how", span: 5, red: true, q: "panel=0&explain=sql-injection#search-api", title: "A comment opened to say why it matters, the fix, and a flagged and better example" },
-  { caption: "One rule, every change", span: 5, q: "tab=rules&rule=select-star", title: "The rules view: one rule and every line it flagged across the changes" },
-  { caption: "Hand it to an agent", span: 7, q: "export=agent#loans-client", title: "The export dialog writing the findings as a prompt for a coding agent" },
-];
+/* The agent panel: the demo's flags as the first lines of the prompt redline writes. */
+const RANK = { high: 0, medium: 1, low: 2 } as Record<string, number>;
+const PROMPT = [...hero.flags].sort((a, b) => RANK[a.severity] - RANK[b.severity] || a.line - b.line).slice(0, 5)
+  .map((f) => ({ ...f, category: RULE_BY_ID.get(f.rule)?.category ?? "custom" }));
 
 /** A live window onto the review screen: a title bar with the address, and the viewer itself in a frame. */
-function LiveWindow({ src, title, open = src, short = false }: { src: string; title: string; open?: string; short?: boolean }) {
+function LiveWindow({ src, title, open = src }: { src: string; title: string; open?: string }) {
   return (
-    <div className={short ? "live-frame short" : "live-frame"}>
+    <div className="live-frame">
       <div className="live-bar">
         <span className="live-dots"><i /><i /><i /></span>
         <span className="live-url">{open.replace("&embed", "")}</span>
@@ -96,7 +94,7 @@ export default async function Home() {
           <ul className="catch">
             {CATCH.map((c) => (
               <li key={c.id} title={`${c.label}: ${c.by[0]} likely bugs, ${c.by[1]} worth fixing, ${c.by[2]} smells`}>
-                <span className="catch-l">{c.label}</span>
+                <span className="catch-l"><Icon name={`c-${c.id}`} className="cicon" />{c.label}</span>
                 <span className="catch-bar" style={{ width: `${(c.n / MOST) * 100}%` }}>
                   {c.by.map((k, i) => (k ? <i key={SEVS[i]} className={SEVS[i]} style={{ flexGrow: k }} /> : null))}
                 </span>
@@ -111,16 +109,24 @@ export default async function Home() {
           <LiveWindow src="/review?demo#search-api" title="The redline review screen, live on the demo changes" />
         </section>
 
-        {SHOTS.map((x) => (
-          <section key={x.caption} className={`panel-c p-shot s${x.span}`} aria-label={x.title}>
-            <span className={x.red ? "caption-c red" : "caption-c"}>{x.caption}</span>
-            <LiveWindow src={`/review?demo&embed&${x.q}`} title={x.title} open={`/review?demo&${x.q}`} short />
-          </section>
-        ))}
+        <section className="panel-c p-why s7" aria-label="A flagged line with its comment open">
+          <span className="caption-c">Every flag says why</span>
+          <DiffShowcase card={diffs.cards.find((c) => c.notes.length > 1) ?? diffs.cards[0]} css={diffs.css} />
+        </section>
+        <section className="panel-c p-agent s5" aria-label="The findings written as a prompt for a coding agent">
+          <span className="caption-c red">Hand it to an agent</span>
+          <ol className="prompt">
+            {PROMPT.map((f) => (
+              <li key={f.rule}><Icon name={`c-${f.category}`} className="cicon" /><span>{f.title}</span><code>{hero.path.split("/").pop()}:{f.line}</code></li>
+            ))}
+          </ol>
+          <p className="prompt-more">and {hero.flags.length - PROMPT.length} more, each with the line, the reason and the fix</p>
+          <a className="btn red prompt-go" href="/review?demo&export=agent#search-api"><Icon name="copy" />Copy as a prompt</a>
+        </section>
 
         <nav className="p-tiles" aria-label="Ways in">
           {WAYS.map((w) => {
-            const inner = (<><Icon name={w.icon} className="icon tile-icon" /><span>{w.label}</span></>);
+            const inner = (<><Icon name={w.icon} className="cicon tile-icon" /><span>{w.label}</span></>);
             return w.href.startsWith("http")
               ? <a key={w.label} href={w.href} className="tile">{inner}</a>
               : <Link key={w.label} href={w.href} className="tile">{inner}</Link>;

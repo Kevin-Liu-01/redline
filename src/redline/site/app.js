@@ -9,6 +9,7 @@ const CTX = 3;
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const cicon = (cat) => `<svg class="cicon" aria-hidden="true"><use href="#i-c-${cat}"/></svg>`;
 const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 const narrow = () => matchMedia("(max-width: 980px)").matches;
 
@@ -170,7 +171,7 @@ function renderSide() {
     h += `<div class="filters"><div class="seg"><button class="${S.ruleScope === "hits" ? "on" : ""}" data-act="rscope" data-v="hits">With flags</button><button class="${S.ruleScope === "all" ? "on" : ""}" data-act="rscope" data-v="all">All ${M.rules.length}</button></div></div><div class="rules-list">`;
     for (const r of list) {
       h += `<div class="item ${S.focusRule === r.id ? "sel" : ""} ${S.ruleOff.has(r.id) ? "done" : ""}" data-act="rule" data-rule="${r.id}">
-        <span class="check"><span class="sev ${r.severity}"></span></span><span class="t">${esc(r.title)}</span><span class="count ${totals[r.id] ? "hot" : ""}">${totals[r.id] || 0}</span></div>`;
+        <span class="check"><span class="sev ${r.severity}"></span></span>${cicon(r.category)}<span class="t">${esc(r.title)}</span><span class="count ${totals[r.id] ? "hot" : ""}">${totals[r.id] || 0}</span></div>`;
     }
     h += `</div>`;
   }
@@ -382,7 +383,7 @@ async function renderRulesDoc() {
   for (const r of rules) {
     const hits = [];
     for (const d of all) for (const f of d.findings) if (f.rule === r.id && f.added && !S.dismissed[f.fid]) hits.push([d, f]);
-    h += `<article class="rule-card"><h3><span class="sev ${r.severity}"></span>${esc(r.title)}<span class="id">${r.id}</span><span class="n num">${hits.length}</span></h3>
+    h += `<article class="rule-card"><h3><span class="sev ${r.severity}"></span>${cicon(r.category)}${esc(r.title)}<span class="id">${r.id}</span><span class="n num">${hits.length}</span></h3>
       <p class="why">${md(r.why)} ${md(r.fix)}</p>${S.focusRule ? `<div class="ex"><pre class="bad">${esc(r.bad)}</pre><pre class="good">${esc(r.good)}</pre></div>` : ""}<div class="hits">`;
     const cap = S.focusRule ? 400 : 6;
     for (const [d, f] of hits.slice(0, cap)) {
@@ -416,7 +417,7 @@ function renderPanel() {
     h += `<div class="section-h"><span>Rules</span>${S.ruleOff.size ? `<button data-act="allrules">Show all</button>` : ""}</div><div class="rules-list">`;
     for (const id of ids) {
       const off = S.ruleOff.has(id);
-      h += `<div class="rule-row ${off ? "off" : ""}"><span class="sev ${RULES[id].severity}"></span><span class="t" data-act="rulejump" data-rule="${id}" data-tip="${esc(RULES[id].why)}">${esc(RULES[id].title)}</span><span class="n num">${byRule[id].length}</span>
+      h += `<div class="rule-row ${off ? "off" : ""}"><span class="sev ${RULES[id].severity}"></span>${cicon(RULES[id].category)}<span class="t" data-act="rulejump" data-rule="${id}" data-tip="${esc(RULES[id].why)}">${esc(RULES[id].title)}</span><span class="n num">${byRule[id].length}</span>
         <button class="ibtn" data-act="toggle-rule" data-rule="${id}" aria-label="${off ? "Show" : "Hide"} ${esc(RULES[id].title)}" aria-pressed="${!off}">${icon(off ? "eye-slash" : "eye", "sm")}</button></div>`;
     }
     h += `</div>`;

@@ -242,7 +242,7 @@ em .win .glyph { -webkit-text-stroke-color: color-mix(in srgb, var(--red) 45%, t
 .lead { font-size: 17px; color: var(--ink-2); max-width: 62ch; }
 .sev { display: inline-block; width: 9px; height: 9px; border-radius: 2px; flex: none; }
 .sev.high { background: var(--red); }
-.sev.medium { }
+.sev.medium { box-shadow: inset 0 0 0 1.8px var(--red); }
 .sev.low { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
 .rule-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 22px 0 8px; }
 .rule-filter .field { max-width: 320px; padding: 9px 12px; }
@@ -443,12 +443,9 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .live-bar { border-bottom: 0; background: var(--chip) var(--bd); height: 46px; }
 .live-dots i { background: var(--cap); width: 11px; height: 11px; }
 .live-dots i:first-child { background: var(--red); }
-.p-shot { padding: 50px 0 0; }
-.p-shot.s5 { grid-column: span 5; } .p-shot.s7 { grid-column: span 7; }
-.p-shot .live-frame { border: 0; border-radius: 0; background: none; }
-.p-shot .live-frame > .c { display: none; }
-.p-shot .live-bar { height: 38px; }
-.p-shot .live-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+.p-why { padding-top: 54px; }
+.p-agent { padding: 54px 16px 18px; }
+.p-why.s7 { grid-column: span 7; } .p-agent.s5 { grid-column: span 5; }
 .live-frame.short iframe { height: 520px; border-radius: 0; }
 .p-tiles { grid-column: span 12; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); }
 .p-tiles .tile { border: 0; border-radius: 0; background: var(--sheet); padding: 28px 8px; font-weight: 480; }
@@ -462,7 +459,7 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .p-tiles .tile:hover { --icon-tint: #161514; --icon-tint-o: .35; }
 @media (max-width: 980px) {
   .hero { margin: 8px auto 0; width: calc(100% - 16px); min-height: calc(86svh - 60px); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), 0 100%); }
-  .p-proof, .p-layers, .p-nums, .p-live, .p-tiles, .p-shot.s5, .p-shot.s7 { grid-column: span 12; grid-row: auto; }
+  .p-proof, .p-layers, .p-nums, .p-live, .p-tiles, .p-why.s7, .p-agent.s5 { grid-column: span 12; grid-row: auto; }
   .p-proof { min-height: 380px; }
   .p-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -560,40 +557,45 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .lr-head { border-bottom: 0; }
 .page-head .giant .win, .p-title .giant .win { font-size: inherit; }
 
-/* Footer: the last panel. A one-line diff, link columns, and the name across the full width with the red line drawn through it. */
-.foot { max-width: var(--page); margin: 0 auto; padding: 72px var(--gutter) 28px; color: var(--ink-2); font-size: 14.5px; overflow: hidden; }
-.foot-top { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 32px; align-items: start; }
-.foot-col { display: grid; gap: 9px; justify-items: start; }
-.foot-col h2 { margin: 0 0 4px; font: 600 12px var(--font-mono), monospace; letter-spacing: .02em; color: var(--ink-3); }
-.foot a { color: var(--ink); text-decoration: none; background: linear-gradient(var(--red), var(--red)) 0 100% / 0 2px no-repeat; transition: background-size 240ms var(--ease), color var(--fast); }
-.foot a:hover { background-size: 100% 2px; }
-.foot-diff { background: var(--sheet); font: 400 14px/1 var(--font-mono), monospace; clip-path: polygon(0 4px, 100% 0, 100% 100%, 0 100%); }
-.fd-head { display: flex; justify-content: space-between; padding: 12px 14px 10px; background: var(--cap); color: var(--cap-ink); font: 560 12.5px var(--font-mono), monospace; }
-.fd-stat b { font-weight: 600; padding: 1px 5px; color: #fff; }
-.fd-del { background: var(--red); } .fd-add { background: #2b8f58; }
-.fd-line { display: grid; grid-template-columns: 40px 22px minmax(0, 1fr); align-items: center; height: 30px; box-shadow: inset 4px 0 0 var(--fd-bar); }
-.fd-line.del { --fd-bar: var(--red); background: color-mix(in srgb, var(--red) 9%, transparent); color: var(--ink-2); }
-.fd-line.add { --fd-bar: var(--add-ink); background: var(--add); color: var(--ink); }
-.fd-n { text-align: right; padding-right: 10px; color: var(--ink-3); font-size: 12.5px; }
-.fd-s { color: var(--fd-bar); }
-.fd-line mark { color: inherit; padding: 2px 0; }
-.fd-line.del mark { background: color-mix(in srgb, var(--red) 24%, transparent); text-decoration: line-through var(--red) 2px; }
-.fd-line.add mark { background: color-mix(in srgb, var(--add-ink) 24%, transparent); }
-.fd-cmd { display: block; padding: 12px 14px 14px; color: var(--ink-3); font-size: 12.5px; overflow-x: auto; white-space: nowrap; }
-.foot-word { margin: 64px 0 0; font-size: clamp(72px, 22.5vw, 360px); font-weight: 600; line-height: .78; letter-spacing: -.065em; color: var(--ink); text-align: center; user-select: none; }
-.fw { position: relative; display: inline-block; padding: 0 .04em; }
-.fw-line { position: absolute; left: .01em; right: .1em; top: 50%; height: clamp(6px, 1.4vw, 20px); background: var(--red); transform-origin: 0 50%; transform: scaleX(1); }
-@supports (animation-timeline: view()) {
-  .fw-line { animation: draw-line linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
-}
-@keyframes draw-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.foot-base { display: flex; justify-content: space-between; gap: 16px; margin-top: 28px; color: var(--ink-3); font-size: 13.5px; }
+/* Footer: the name and one line, three short link columns, and a base line. */
+.foot { max-width: var(--page); margin: 0 auto; padding: 64px var(--gutter) 32px; color: var(--ink-2); font-size: 14.5px; }
+.foot-top { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 32px; align-items: start; }
+.foot-brand .mark { display: inline-flex; margin: 0; }
+.foot-brand p { margin: 14px 0 0; color: var(--ink-2); font-size: 15px; }
+.foot-col { display: grid; gap: 10px; justify-items: start; }
+.foot-col h2 { margin: 0 0 2px; font-size: 13px; font-weight: 560; color: var(--ink-3); }
+.foot a { color: var(--ink); text-decoration: none; transition: color var(--fast); }
+.foot a:hover { color: var(--red); }
+.foot-base { display: flex; justify-content: space-between; gap: 16px; margin-top: 56px; padding-top: 20px; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink-3); font-size: 13.5px; }
 .foot-base a { color: var(--ink-2); }
-@media (max-width: 900px) {
-  .foot-top { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .foot-diff { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .foot-top { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 16px; }
+  .foot-brand { grid-column: 1 / -1; }
 }
-@media (max-width: 520px) {
-  .foot { padding-top: 48px; }
-  .foot-top { gap: 28px 16px; }
-}
+
+/* Comic icons (scripts/comic_icons.py): ink, red and paper with a print shadow. On dark grounds ink and paper swap. */
+.cicon { width: 20px; height: 20px; flex: none; overflow: visible; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ci-k: #efe9dc; --ci-p: #2a2825; --ci-sh: #050505; } }
+:root[data-theme="dark"] { --ci-k: #efe9dc; --ci-p: #2a2825; --ci-sh: #050505; }
+.p-tiles .tile .cicon.tile-icon { width: 44px; height: 44px; transition: transform 220ms var(--ease); }
+.p-tiles .tile:hover .cicon.tile-icon { transform: rotate(-6deg) scale(1.08); }
+.meta-link .cicon { width: 19px; height: 19px; }
+.catch-l { display: inline-flex; align-items: center; gap: 8px; }
+.catch-l .cicon { width: 18px; height: 18px; --ci-k: #161514; --ci-p: #fbfaf6; --ci-sh: #161514; }
+.catch li { grid-template-columns: 10.4em minmax(0, 1fr) 2.2ch; }
+.cat h2 .cat-icon { width: 26px; height: 26px; }
+.meta-row .cicon { width: 18px; height: 18px; vertical-align: -4px; margin-right: 6px; }
+
+/* "Every flag says why": one hunk at reading size, its comment open under the flagged line. */
+.p-why .da-show { --da-bg: var(--raise); background: var(--da-bg); }
+.p-why .da-head { padding: 11px 14px; font-size: 12.5px; }
+.p-why .da-code { padding: 8px 0; --diffs-font-size: 14px; --diffs-line-height: 24px; }
+.p-why .da-note { grid-template-rows: 1fr; }
+.p-why .da-note-in { padding: 10px 16px 12px; font-size: 15px; line-height: 1.55; gap: 8px; }
+/* "Hand it to an agent": the top of the prompt, one finding per line. */
+.prompt { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.prompt li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; background: var(--sheet); font-size: 15px; font-weight: 500; }
+.prompt code { font: 500 12.5px var(--font-mono), monospace; color: var(--ink-3); }
+.prompt-more { margin: 14px 2px 18px; color: var(--ink-2); font-size: 14px; }
+.p-agent { display: flex; flex-direction: column; }
+.prompt-go { align-self: flex-start; margin-top: auto; }

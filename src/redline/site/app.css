@@ -134,12 +134,12 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; padding: 0 4px; b
 .c { white-space: pre; padding-right: 24px; position: relative; }
 .r.add { background: var(--add); }
 .r.add .ln { color: var(--add-ink); opacity: 1; }
-.r.add .c::before { content: ""; position: absolute; left: -3px; top: 0; bottom: 0; width: 2px; background: var(--add-rail); }
 .r.del { background: var(--was); }
 .r.del .c { color: var(--ink-3); text-decoration: line-through; text-decoration-color: var(--ink-3); text-decoration-thickness: 1px; }
 .r.flag { background: var(--red-soft); }
 .r.flag .ln { color: var(--red-ink); opacity: 1; }
-.r.cur { box-shadow: inset 2px 0 0 var(--red); }
+.r.cur { background-image: linear-gradient(var(--select), var(--select)); }
+.r.cur .ln { color: var(--ink); font-weight: 650; }
 .r.hunk { color: var(--ink-3); font-size: 11.5px; }
 .r.hunk .c { padding-top: 6px; padding-bottom: 2px; }
 mark.hl { background: none; color: inherit; border-radius: 2px; box-shadow: inset 0 -2px 0 var(--red); }
@@ -161,11 +161,10 @@ mark.hl.low { box-shadow: inset 0 -1px 0 var(--ink-3); }
 .empty-state { padding: 80px 24px; color: var(--ink-3); text-align: center; }
 
 /* Inline comments */
-.note { position: sticky; left: 56px; width: min(820px, calc(var(--view, 900px) - 96px)); margin: 6px 0 10px 56px; padding: 9px 12px 9px 14px; background: var(--raise); border-radius: 10px; box-shadow: 0 0 0 1px var(--line), 0 18px 40px -28px rgba(0, 0, 0, .4); font: 14px/1.55 var(--sans); white-space: normal; }
-.note::before { z-index: 1; content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 1px; background: var(--red); }
-.note.low::before { background: var(--ink-3); }
-.note.medium::before { background: linear-gradient(var(--red) 50%, transparent 50%) 0 0 / 2px 6px; }
-.nf + .nf { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.note { position: sticky; left: 56px; width: min(820px, calc(var(--view, 900px) - 96px)); margin: 10px 0 12px 56px; padding: 12px 16px; background: var(--raise); border-radius: 10px; box-shadow: 0 0 0 1px var(--line), 0 18px 40px -28px rgba(0, 0, 0, .4); font: 14px/1.6 var(--sans); white-space: normal; }
+/* A small tail points up at the line the comment is about. */
+.note::before { z-index: 1; content: ""; position: absolute; left: 18px; top: -5px; width: 9px; height: 9px; background: var(--raise); box-shadow: -1px -1px 0 var(--line); transform: rotate(45deg); }
+.nf + .nf { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .nf.off { opacity: .55; }
 .note-h { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: start; }
 .note-h .sev { margin-top: 6px; }
@@ -200,7 +199,7 @@ mark.hl.low { box-shadow: inset 0 -1px 0 var(--ink-3); }
 .chip.off { opacity: .45; box-shadow: none; background: transparent; text-decoration: line-through; }
 .chip .n { font: 500 11px var(--mono); color: var(--ink-3); }
 .rules-list { display: grid; }
-.rule-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto 26px; gap: 8px; align-items: center; padding: 3px 12px 3px 16px; color: var(--ink-2); font-size: 13px; }
+.rule-row { display: grid; grid-template-columns: 14px 18px minmax(0, 1fr) auto 26px; gap: 8px; align-items: center; padding: 3px 12px 3px 16px; color: var(--ink-2); font-size: 13px; }
 .rule-row:hover { background: var(--hover); color: var(--ink); }
 .rule-row.off { opacity: .45; }
 .rule-row .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
@@ -407,7 +406,7 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 :root[data-skin="comic"] mark.hl.low { text-decoration: underline 1px var(--ink-3); }
 :root[data-skin="comic"] .r.flag { background: var(--red-soft); }
 :root[data-skin="comic"] .r.flag .ln { background: var(--bd-red); }
-:root[data-skin="comic"] .r.cur .ln { background-image: linear-gradient(var(--red), var(--red)), var(--bd-red); background-size: 3px 100%, 6px 6px; background-repeat: no-repeat, repeat; }
+:root[data-skin="comic"] .r.cur .ln { background-image: var(--bd-red); background-size: 6px 6px; }
 :root[data-skin="comic"] .split .r .c.empty { background: var(--bd); }
 :root[data-skin="comic"] .was { background: var(--was); }
 :root[data-skin="comic"] .rail { border-left: 0; background: var(--chip); }
@@ -415,14 +414,14 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 /* Comments are speech balloons; the tail points up at the line they flag. */
 :root[data-skin="comic"] .note { --ink: var(--balloon-ink); --ink-2: var(--balloon-ink-2); --ink-3: var(--balloon-ink-3); --line: var(--balloon-line); --surface: var(--balloon-tone); --raise: var(--balloon); --chip: var(--balloon-tone); --hover: rgba(22, 21, 20, .06);
   color: var(--balloon-ink); border: 2.5px solid var(--balloon-edge); border-radius: 18px; margin-top: 14px; overflow: visible; background: var(--balloon); }
-:root[data-skin="comic"] .note::before { left: 26px; top: -14px; bottom: auto; width: 20px; height: 14px; border-radius: 0; background: var(--balloon-edge); clip-path: polygon(0 100%, 35% 0, 100% 100%); }
+:root[data-skin="comic"] .note::before { left: 26px; top: -14px; bottom: auto; width: 20px; height: 14px; border-radius: 0; transform: none; box-shadow: none; background: var(--balloon-edge); clip-path: polygon(0 100%, 35% 0, 100% 100%); }
 :root[data-skin="comic"] .note::after { content: ""; position: absolute; left: 29px; top: -9.5px; width: 14.5px; height: 12px; background: var(--balloon); clip-path: polygon(0 100%, 35% 0, 100% 100%); z-index: 1; }
 :root[data-skin="comic"] .note.medium::before, :root[data-skin="comic"] .note.low::before { background: var(--balloon-edge); }
 :root[data-skin="comic"] .note.high { border-color: var(--red); }
 :root[data-skin="comic"] .note.high::before { background: var(--red); }
 :root[data-skin="comic"] .nf + .nf { border-top: 1.5px dashed var(--line); }
-:root[data-skin="comic"] .ex pre { border: 0; border-left: 4px solid var(--add-ink); border-radius: 0; background: var(--balloon-tone); }
-:root[data-skin="comic"] .ex pre.bad { border-left-color: var(--red); background: var(--red-soft); }
+:root[data-skin="comic"] .ex pre { border: 0; border-radius: 0; background: var(--balloon-tone); }
+:root[data-skin="comic"] .ex pre.bad { background: var(--red-soft); }
 
 /* Findings */
 :root[data-skin="comic"] .finding { border-bottom: 1.5px solid var(--line); }
@@ -457,8 +456,8 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 :root[data-skin="mono"] .r.flag { background: none; }
 :root[data-skin="mono"] .r.flag .ln { color: var(--red); font-weight: 700; }
 :root[data-skin="mono"] mark.hl.high { background: none; box-shadow: inset 0 -2px 0 var(--red); }
-:root[data-skin="mono"] .note { background: none; box-shadow: none; border-left: 1px solid var(--ink-3); padding-left: 16px; }
-:root[data-skin="mono"] .note.high { border-left: 2px solid var(--red); }
+:root[data-skin="mono"] .note { background: none; box-shadow: inset 0 0 0 1px var(--line); border-radius: 0; }
+:root[data-skin="mono"] .note.high { box-shadow: inset 0 0 0 1px var(--red); }
 :root[data-skin="mono"] .note::before { display: none; }
 :root[data-skin="mono"] .k { font-weight: 700; }
 :root[data-skin="mono"] .cm { font-style: normal; }
@@ -470,3 +469,10 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 :root[data-skin="comic"] :is(.tip, .peek) { border-radius: 0; background: var(--cap); color: var(--cap-ink); }
 :root[data-skin="mono"] .seg-hl { background: var(--ink); box-shadow: none; border-radius: 0; }
 :root[data-skin="mono"] :is(.tip, .peek, .glide) { border-radius: 0; }
+
+/* Comic icons, one per rule category (scripts/comic_icons.py). On dark grounds ink and paper swap. */
+.cicon { width: 18px; height: 18px; flex: none; overflow: visible; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ci-k: #efe9dc; --ci-p: #2a2825; --ci-sh: #050505; } }
+:root[data-theme="dark"] { --ci-k: #efe9dc; --ci-p: #2a2825; --ci-sh: #050505; }
+.rules-list .item { grid-template-columns: 18px 18px minmax(0, 1fr) auto; }
+.rule-card h3 .cicon { width: 20px; height: 20px; margin-left: -2px; }
