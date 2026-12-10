@@ -332,7 +332,10 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
 .mark:hover .lm-tile { transform: rotate(-11deg); }
 .lm-r { fill: var(--cap-ink); }
 .lm-line { fill: var(--red); }
-.wordmark { font-size: 21px; line-height: 1; font-weight: 600; letter-spacing: -.04em; padding-bottom: 2px; }
+.wordmark { display: block; height: 22px; width: auto; aspect-ratio: 92 / 28; overflow: visible; color: var(--ink); }
+.wm-i { fill: var(--red); }
+.wm-dot { transform-box: fill-box; transform-origin: 50% 50%; transform: rotate(-12deg); transition: transform 260ms var(--ease); }
+.mark:hover .wm-dot { transform: rotate(-28deg) translateY(-1.5px); }
 
 /* Header tabs share one sheet cut off square. A chip slides under the tab the pointer is on; the page you are on prints in ink. */
 .tabs-top { display: flex; align-items: center; gap: 8px; }
@@ -370,7 +373,7 @@ html, body, .sheet, .top { background: var(--paper) var(--bd-paper); background-
   .tt-k { display: none; }
   .logo-mark { width: 38px; height: 28px; }
   .mark { gap: 8px; }
-  .wordmark { font-size: 19px; }
+  .wordmark { height: 19px; }
 }
 
 /* Sheets. Each one is cut a little off square; the cut alternates so the gutters run at angles. */

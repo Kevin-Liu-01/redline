@@ -143,13 +143,15 @@ function lineHTML(text, lang, marks) {
 }
 
 /* The redline mark, the same shapes as the site's (components/logo.tsx): an r on a tilted tile, its arm the red line. */
+const WORDMARK = '<svg class="wordmark" viewBox="0 0 92 28" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4.4"><path d="M2.2 26V18.5a5.3 5.3 0 0 1 5.3-5.3H10.6"/><path d="M14.8 18.5H25.4A5.3 5.3 0 1 0 24.16 21.91"/><path d="M42.4 18.5a5.3 5.3 0 1 1-10.6 0a5.3 5.3 0 1 1 10.6 0"/><path d="M61.6 26V18.5a5.3 5.3 0 0 1 10.6 0V26"/><path d="M78.6 18.5H89.2A5.3 5.3 0 1 0 87.96 21.91"/></g><path fill="currentColor" d="M40.2 4.2L44.6 2V26H40.2ZM46.6 4.2L51 2V26H46.6Z"/><g class="wm-i"><rect x="53" y="11" width="4.4" height="15"/><rect class="wm-dot" x="52.6" y="2.4" width="5.2" height="5.2"/></g></svg>';
 const LOGO = '<svg class="logo-mark" viewBox="0 0 44 32" aria-hidden="true"><rect class="lm-tile" x="2" y="3" width="26" height="26" rx="1.5" transform="rotate(-5 15 16)"/><path class="lm-r" d="M8 26V17A7 7 0 0 1 15 10H18V16H16A2 2 0 0 0 14 18V26Z"/><rect class="lm-line" x="18" y="10" width="25" height="6"/></svg>';
 
 /* Side: inbox of change groups, file tree of the open change, or the rule list. */
 function itemCount(it) { let n = 0; for (const [rule, c] of Object.entries(it.counts)) if (RULES[rule] && !S.ruleOff.has(rule) && !S.sevOff.has(RULES[rule].severity)) n += c; return n; }
 function renderSide() {
   const side = $("#side");
-  let h = `<div class="brand"><span class="mark">${LOGO}${esc(M.title)}</span>
+  const name = M.title === "redline" ? WORDMARK : esc(M.title);
+  let h = `<div class="brand">${M.home ? `<a class="mark" href="${esc(M.home)}" aria-label="redline home">${LOGO}${name}</a>` : `<span class="mark">${LOGO}${name}</span>`}
     <button class="ibtn" data-act="skin" data-tip="Skin: ${skinName()}" data-key="s" aria-label="Next skin, now ${skinName()}">${icon("palette")}</button>
     <button class="ibtn" data-act="theme" data-tip="Theme" data-key="t" aria-label="Toggle theme">${icon(isDark() ? "sun" : "moon")}</button></div>
     <div class="tabs" role="tablist" data-seg="tab"><i class="seg-hl"></i><button class="tab ${S.tab === "changes" ? "on" : ""}" data-act="tab" data-tab="changes" role="tab">${icon("git-pull-request", "sm")}Changes</button>

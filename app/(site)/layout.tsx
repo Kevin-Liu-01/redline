@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "../globals.css";
-import { LogoMark } from "@/components/logo";
+import { LogoMark, Wordmark } from "@/components/logo";
 import { REPO, RULES, SITE } from "@/lib/data";
 import { mono, sans } from "@/lib/fonts";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -52,7 +52,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           <div className="top-in">
             <Link href="/" className="mark" aria-label="redline home">
               <LogoMark />
-              <span className="wordmark">redline</span>
+              <Wordmark />
             </Link>
             <SiteNav repo={REPO} rules={RULES.length} />
           </div>

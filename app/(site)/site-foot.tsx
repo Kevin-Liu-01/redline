@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogoMark } from "@/components/logo";
+import { LogoMark, Wordmark } from "@/components/logo";
 import { REPO, RULES, VERSION } from "@/lib/data";
 
 const COLS: { title: string; links: { href: string; label: string; ext?: boolean }[] }[] = [
@@ -13,7 +13,7 @@ export function SiteFoot() {
     <footer className="foot">
       <div className="foot-top">
         <div className="foot-brand">
-          <Link href="/" className="mark" aria-label="redline home"><LogoMark /><span className="wordmark">redline</span></Link>
+          <Link href="/" className="mark" aria-label="redline home"><LogoMark /><Wordmark /></Link>
           <p>Code review that explains itself.</p>
         </div>
         {COLS.map((c) => (
