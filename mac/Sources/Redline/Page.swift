@@ -134,6 +134,13 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             if let id = body["id"] as? String, let path = body["path"] as? String { library.open(id: id, path: path, line: body["line"] as? Int ?? 1) }
         case "add":
             onAdd()
+        case "url":
+            if let u = body["url"] as? String, let url = URL(string: u), url.scheme == "https" { NSWorkspace.shared.open(url) }
+        case "copy":
+            if let text = body["text"] as? String {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            }
         case "addpath":
             if let path = body["path"] as? String { library.add([URL(fileURLWithPath: path)]) }
         case "unrepo":

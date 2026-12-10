@@ -14,6 +14,9 @@ const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 const narrow = () => matchMedia("(max-width: 980px)").matches;
 /* The comic loader (loader.css): code prints in, the pen strikes line 4, a stamp lands. The site's components/loader.tsx draws the same. */
 const LOADER_LINES = [58, 82, 44, 74, 66, 36];
+/* A still comic panel for the doc's empty and error states: the same sheet as the loader, a stamp, a caption and a line. */
+const sceneHTML = ({ cap, title, body = "", stamp = "", actions = "" }) => `<div class="scene"><div class="scene-art" aria-hidden="true"><div class="rl-sheet still" style="--f:3">${LOADER_LINES.map((w, i) => `<i class="${i === 3 ? "f" : ""}" style="--w:${w}%;--i:${i}"></i>`).join("")}</div>${stamp ? `<b class="scene-stamp ${stamp}">${icon(stamp === "ok" ? "check" : "x")}</b>` : ""}</div>
+  <span class="rl-cap"><span>${esc(cap)}</span></span><h2>${title}</h2>${body ? `<p>${body}</p>` : ""}${actions ? `<div class="scene-acts">${actions}</div>` : ""}</div>`;
 const loaderHTML = (label, cls = "") => `<div class="rl-load ${cls}" role="status"><div class="rl-sheet" aria-hidden="true" style="--f:3">${LOADER_LINES.map((w, i) => `<i class="${i === 3 ? "f" : ""}" style="--w:${w}%;--i:${i}"></i>`).join("")}<b class="rl-stamp"></b></div><span class="rl-cap"><span>${esc(label)}</span><span class="rl-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></span></div>`;
 
 /* Hosts that embed the viewer (the web app) load this script on an empty page; it builds its own shell. */
@@ -257,14 +260,17 @@ function renderBar() {
   const n = d ? d.findings.filter(shown).length : itemCount(it);
   const dn = !!S.reviewed[reviewKey(it)];
   bar.innerHTML = `<button class="ibtn menu" data-act="side" aria-label="Changes">${icon("list")}</button>
-    <h1><span class="tt">${esc(it.title)}</span>${it.url ? `<a href="${esc(it.url)}/files" target="_blank" rel="noopener noreferrer" data-tip="Open on GitHub">${it.number ? "#" + it.number : icon("arrow-square-out", "sm")}</a>` : ""}</h1>
-    <div class="meta"><span class="refs">${esc(it.base)} ← ${esc(it.head)}</span><span class="num"><span class="plus">+${it.add}</span> <span class="minus">−${it.del}</span></span><span class="num">${it.files} files</span></div>
+    <h1><span class="tt">${esc(it.title)}</span>${it.url ? `<a href="${esc(it.url)}/files" target="_blank" rel="noopener noreferrer" data-tip="Open on GitHub">${it.number ? "#" + it.number : icon("arrow-square-out", "sm")}</a>` : ""}
+      <span class="acts">${it.url ? `<button class="ibtn" data-act="gh-here" data-tip="Open this file on GitHub, at the line you are reading" aria-label="Open this file on GitHub">${icon("github", "sm")}</button>
+        <button class="ibtn" data-act="link-here" data-tip="Copy a link to this line on GitHub" aria-label="Copy a link to this line">${icon("copy", "sm")}</button>` : ""}${HOST ? `<button class="ibtn" data-act="edit-here" data-tip="Open in your editor, at the line you are reading" aria-label="Open in editor">${icon("code", "sm")}</button>` : ""}</span></h1>
+    <div class="meta"><button class="refs" data-act="copy-branch" data-tip="Copy the branch name">${esc(it.base)} ← ${esc(it.head)}</button><span class="num"><span class="plus">+${it.add}</span> <span class="minus">−${it.del}</span></span><span class="num">${it.files} files</span></div>
     <div class="tools">
       <div class="seg" role="radiogroup" aria-label="View" data-seg="view"><i class="seg-hl"></i>
         <button class="${S.view === "whole" ? "on" : ""}" data-act="view" data-v="whole" data-tip="Whole files" data-key="v">${icon("file-text", "sm")}<span class="lbl-wide">Whole</span></button>
         <button class="${S.view === "split" ? "on" : ""}" data-act="view" data-v="split" data-tip="Side by side" data-key="v">${icon("columns", "sm")}<span class="lbl-wide">Split</span></button>
         <button class="${S.view === "changes" ? "on" : ""}" data-act="view" data-v="changes" data-tip="Changes only" data-key="v">${icon("rows", "sm")}<span class="lbl-wide">Diff</span></button>
       </div>
+      <button class="ibtn aa ${dispOpen() ? "on" : ""}" data-act="display" data-tip="Display" data-key="a" aria-label="Display options" aria-expanded="${dispOpen()}">Aa</button>
       <button class="ibtn ${S.comments ? "on" : ""}" data-act="comments" data-tip="Comments" data-key="c" aria-label="Toggle inline comments" aria-pressed="${S.comments}">${icon("chat-circle-text")}</button>
       <button class="ibtn ${dn ? "on" : ""}" data-act="review" data-id="${esc(it.id)}" data-tip="Reviewed" data-key="x" aria-label="Mark reviewed" aria-pressed="${dn}">${icon(dn ? "check-circle" : "circle")}</button>
       <button class="btn" data-act="panel" data-tip="Findings" data-key="f" aria-pressed="${panelOpen()}"><span class="sev high"></span><span class="num pos">${posText(n)}</span></button>
@@ -273,6 +279,80 @@ function renderBar() {
   slideSegs(bar);
 }
 function panelOpen() { return narrow() ? document.getElementById("app").classList.contains("panel-open") : S.panel; }
+
+/* Display options (the Aa menu): row colors, syntax, text size and wrapping, applied as attributes on the root. */
+const DISPLAY_DEFAULT = { add: "green", flag: "red", syntax: "on", size: "m", wrap: false };
+const DISPLAY = { ...DISPLAY_DEFAULT, ...store.get("display", {}) };
+const SWATCH = { green: "var(--add-rail)", blue: "#3b82f6", amber: "#e0a106", red: "var(--red)", orange: "#f08a24", violet: "#8b5cf6" };
+function applyDisplay() {
+  const r = document.documentElement.dataset;
+  for (const k of ["add", "flag", "syntax", "size"]) if (DISPLAY[k] === DISPLAY_DEFAULT[k]) delete r[k]; else r[k] = DISPLAY[k];
+  if (DISPLAY.wrap) r.wrap = ""; else delete r.wrap;
+}
+applyDisplay();
+const dispOpen = () => !!document.getElementById("display")?.classList.contains("on");
+function displayHTML() {
+  const sw = (k, list) => `<div class="sw" role="radiogroup">${list.map((v) => `<button class="${DISPLAY[k] === v ? "on" : ""}" data-act="dset" data-k="${k}" data-v="${v}" role="radio" aria-checked="${DISPLAY[k] === v}" aria-label="${v === "none" ? "No color" : v}" data-tip="${v === "none" ? "No color" : v[0].toUpperCase() + v.slice(1)}" style="--sw:${SWATCH[v] || "transparent"}"></button>`).join("")}</div>`;
+  const seg = (k, list) => `<div class="seg mini">${list.map(([v, label]) => `<button class="${String(DISPLAY[k]) === String(v) ? "on" : ""}" data-act="dset" data-k="${k}" data-v="${v}">${label}</button>`).join("")}</div>`;
+  const plain = DISPLAY.add === "none" && DISPLAY.flag === "none" && DISPLAY.syntax === "off";
+  return `<div class="dp-h">Display</div>
+    <div class="dp-row"><span>Added lines</span>${sw("add", ["green", "blue", "amber", "none"])}</div>
+    <div class="dp-row"><span>Flagged lines</span>${sw("flag", ["red", "orange", "violet", "none"])}</div>
+    <div class="dp-row"><span>Syntax</span>${seg("syntax", [["on", "Styled"], ["off", "Plain"]])}</div>
+    <div class="dp-row"><span>Text size</span>${seg("size", [["s", "S"], ["m", "M"], ["l", "L"], ["xl", "XL"]])}</div>
+    <div class="dp-row"><span>Wrap long lines</span>${seg("wrap", [[false, "Off"], [true, "On"]])}</div>
+    <div class="dp-foot"><button class="btn ${plain ? "on" : ""}" data-act="dplain">Just the code</button><button class="btn" data-act="dreset">Reset</button></div>`;
+}
+function toggleDisplay(open = !dispOpen()) {
+  let pop = document.getElementById("display");
+  if (!pop) { pop = document.createElement("div"); pop.id = "display"; pop.className = "dpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Display"); document.body.appendChild(pop); }
+  if (open) {
+    pop.innerHTML = displayHTML();
+    const b = document.querySelector(".bar [data-act=display]")?.getBoundingClientRect();
+    if (b) { pop.style.top = `${b.bottom + 8}px`; pop.style.left = `${Math.max(12, Math.min(innerWidth - 312, b.right - 300))}px`; }
+  }
+  pop.classList.toggle("on", open);
+  document.querySelector(".bar [data-act=display]")?.classList.toggle("on", open);
+}
+function setDisplay(next) {
+  Object.assign(DISPLAY, next);
+  store.set("display", DISPLAY);
+  restyle(applyDisplay);
+  if (dispOpen()) document.getElementById("display").innerHTML = displayHTML();
+  drawRail();
+}
+
+/* Where the reader is: the current flag, else the first line showing at the top of the scroller. */
+function here() {
+  const d = DATA[S.id];
+  if (!d) return null;
+  const cur = S.cur && d.findings.find((x) => x.fid === S.cur);
+  if (cur) return { file: cur.file, line: cur.line };
+  const top = $("#scroller").getBoundingClientRect().top + 8;
+  const secs = [...document.querySelectorAll("#doc .file")];
+  const sec = secs.find((x) => x.getBoundingClientRect().bottom > top) || secs[0];
+  if (!sec) return null;
+  const row = [...sec.querySelectorAll(".r")].find((r) => r.getBoundingClientRect().bottom > top);
+  const nums = row ? [...row.querySelectorAll(".ln")].map((x) => parseInt(x.textContent, 10)).filter((x) => x > 0) : [];
+  return { file: d.files[+sec.dataset.f], line: nums[nums.length - 1] || 1 };
+}
+/* GitHub's files tab anchors a file by the SHA-256 of its path, and a line by R (new side) or L (old side). */
+async function githubLink(h) {
+  const it = ITEMS.find((x) => x.id === S.id);
+  if (!it?.url) return null;
+  if (!h?.file) return `${it.url}/files`;
+  try {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(h.file.path));
+    const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    return `${it.url}/files#diff-${hex}${h.file.status === "deleted" ? "L" : "R"}${h.line}`;
+  } catch { return `${it.url}/files`; }
+}
+function openURL(u) { if (HOST) HOST.postMessage({ type: "url", url: u }); else window.open(u, "_blank", "noopener"); }
+async function copyText(text, msg) {
+  if (HOST) HOST.postMessage({ type: "copy", text });
+  else try { await navigator.clipboard.writeText(text); } catch { return toast("Could not copy"); }
+  toast(msg);
+}
 
 /* Code views */
 function sevAttr(list) { return list.length ? ` data-sev="${3 - Math.min(...list.map((f) => SEVS.indexOf(f.r.severity)))}"` : ""; }
@@ -412,14 +492,18 @@ async function renderDoc() {
   if (S.tab === "rules") return renderRulesDoc();
   const it = ITEMS.find((x) => x.id === S.id);
   if (!it) {
-    doc.innerHTML = HOST ? welcomeHTML() : `<div class="empty-state">No changes in this build.</div>`;
+    doc.innerHTML = HOST ? welcomeHTML() : sceneHTML({ cap: "Nothing here", title: "No changes in this build.", body: "Add pull requests, ranges or folders to <code>redline.config.json</code> and build again." });
     return;
   }
   if (!DATA[it.id]) doc.innerHTML = loaderHTML(`Reading ${it.number ? `#${it.number} ` : ""}${it.title}`);
   const d = DATA[it.id] || (await loadChange(it.id));
-  if (!d) { doc.innerHTML = `<div class="empty-state">${FAILED[it.id] ? esc(FAILED[it.id]) : `Could not load data/${esc(it.id)}.js`}</div>`; return; }
+  if (!d) {
+    doc.innerHTML = sceneHTML({ cap: "Couldn’t read it", stamp: "bad", title: esc(it.number ? `#${it.number} ${it.title}` : it.title),
+      body: FAILED[it.id] ? esc(FAILED[it.id]) : `Could not load <code>data/${esc(it.id)}.js</code>.`, actions: HOST ? `<button class="btn" data-act="retry" data-id="${esc(it.id)}">${icon("arrow-counter-clockwise", "sm")}Try again</button>` : "" });
+    return;
+  }
   if (S.id !== it.id) return;
-  doc.innerHTML = d.files.length ? d.files.map((f) => fileHTML(f, d)).join("") : `<div class="empty-state">This change has no files.</div>`;
+  doc.innerHTML = d.files.length ? d.files.map((f) => fileHTML(f, d)).join("") : sceneHTML({ cap: "All clear", stamp: "ok", title: "This change has no files." });
   markCurrent();
   drawRail();
 }
@@ -428,28 +512,27 @@ async function renderDoc() {
 function welcomeHTML() {
   const w = M.setup || {};
   const repos = (w.suggestions || []).map((r) => `<button class="wl-repo" data-act="addpath" data-path="${esc(r.path)}">
-      <span class="wl-name">${esc(r.name)}</span><span class="wl-path">${esc(r.short)}</span><span class="wl-ago">${esc(r.ago)}</span>${icon("plus", "wl-plus")}</button>`).join("");
-  const check = (ok, title, detail) => `<li class="${ok ? "ok" : "todo"}">${icon(ok ? "check-circle" : "circle", "sm")}<span><b>${title}</b>${detail ? ` ${detail}` : ""}</span></li>`;
-  const gh = { ready: [true, "GitHub", "signed in. Pull requests you review and your own show in the sidebar."],
-    signedOut: [false, "GitHub", "Run <code>gh auth login</code> in a terminal to see pull requests."],
-    missing: [false, "GitHub CLI", "Run <code>brew install gh</code>, then <code>gh auth login</code>, to see pull requests."] }[w.github] || [false, "GitHub", "checking…"];
+      <span class="wl-name">${esc(r.name)}</span><span class="wl-path">${esc(r.short)}</span><span class="wl-ago">${esc(r.ago)}</span><span class="wl-plus">${icon("plus", "sm")}</span></button>`).join("");
+  const gh = { ready: [true, "GitHub", "Signed in. Reviews waiting on you, and your own pull requests, list in the sidebar."],
+    signedOut: [false, "GitHub", "Run <code>gh auth login</code> in a terminal to list pull requests."],
+    missing: [false, "GitHub CLI", "Run <code>brew install gh</code>, then <code>gh auth login</code>, to list pull requests."] }[w.github] || [false, "GitHub", "Checking…"];
+  const checks = [[true, `Python ${esc(w.python || "")}`, "Runs the review engine, the same one as the CLI and the site."], gh,
+    w.editor ? [true, esc(w.editor), "Double-click a line to open it there. Change it in File › Open Files In."] : [false, "Editor", "None found, so files open in their default app. Pick one in File › Open Files In."]];
   return `<div class="welcome">
-    <h2>${M.groups.some((g) => g.repo) ? "Add another repository" : "Add a repository"}</h2>
-    <p>redline reviews its uncommitted work and the branches ahead of main, and updates as you save.</p>
-    ${repos ? `<div class="wl-list" aria-label="Repositories on this Mac">${repos}</div>` : ""}
-    <button class="wl-choose" data-act="add">${icon("folder-open", "sm")}Choose a folder…</button>
-    <ul class="wl-checks">
-      ${check(true, `Python ${esc(w.python || "")}`, "runs the review engine.")}
-      ${check(gh[0], gh[1], gh[2])}
-      ${w.editor ? check(true, esc(w.editor), "opens files at the line you double-click. Change it in File › Open Files In.")
-        : check(false, "Editor", "none found, so files open in their default app. Pick one in File › Open Files In.")}
-    </ul>
+    <span class="rl-cap"><span>${M.groups.some((g) => g.repo) ? "Another one" : "Welcome to redline"}</span></span>
+    <h2 class="wl-hero">Add a repository</h2>
+    <p class="wl-lede">redline reviews its uncommitted work and every branch ahead of main, and redraws as you save.</p>
+    <div class="wl-sheet">
+      ${repos ? `<div class="wl-list" aria-label="Repositories on this Mac">${repos}</div>` : `<p class="wl-none">No repositories in the usual folders. Choose one.</p>`}
+      <button class="wl-choose" data-act="add">${icon("folder-open", "sm")}Choose a folder…</button>
+    </div>
+    <ol class="wl-checks">${checks.map(([ok, title, detail], i) => `<li class="${ok ? "ok" : "todo"}"><b class="wl-n">${i + 1}</b><span class="wl-mark">${icon(ok ? "check" : "minus", "sm")}</span><strong>${title}</strong><span>${detail}</span></li>`).join("")}</ol>
   </div>`;
 }
 
 async function renderRulesDoc() {
   const doc = $("#doc");
-  doc.innerHTML = `<div class="empty-state">Loading every change…</div>`;
+  doc.innerHTML = loaderHTML("Reading every change");
   const all = (await Promise.all(ITEMS.map((it) => loadChange(it.id)))).filter(Boolean);
   if (S.tab !== "rules") return;
   const totals = ruleTotals();
@@ -743,7 +826,7 @@ function toast(msg, undo = null) {
 function armToast(ms) { clearTimeout(toast.t); toast.t = setTimeout(() => { $("#toast").classList.remove("on"); undoFn = null; }, ms); }
 function keysHelp() {
   const m = $("#modal");
-  const keys = [["j / k", "Next / previous finding"], ["n / p", "Next / previous change"], ["v", "Whole, split, diff"], ["c", "Inline comments"], ["f", "Findings panel"],
+  const keys = [["j / k", "Next / previous finding"], ["n / p", "Next / previous change"], ["v", "Whole, split, diff"], ["c", "Inline comments"], ["a", "Display: colors, size, wrap"], ["f", "Findings panel"],
     ["o", "Existing flags"], ["x", "Mark reviewed"], ["d", "Dismiss current finding"], ["e", "Export"], ["r", "Rules view"], ["t", "Theme"], ["s", "Skin"], ["Esc", "Close"]];
   m.innerHTML = `<div class="modal-h"><h2>Keyboard</h2><button class="ibtn" data-act="close" aria-label="Close">${icon("x")}</button></div>
     <div class="modal-b"><div class="keys">${keys.map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join("")}</div></div><div class="modal-f"></div>`;
@@ -926,6 +1009,7 @@ for (const id of ["side", "panel"]) { const el = document.getElementById(id); el
 
 /* Events */
 document.addEventListener("click", async (e) => {
+  if (dispOpen() && !e.target.closest("#display, .bar [data-act=display]")) toggleDisplay(false);
   const t = e.target.closest("[data-act]");
   if (!t) return;
   const act = t.dataset.act;
@@ -980,6 +1064,15 @@ document.addEventListener("click", async (e) => {
     case "export": openExport(); break;
     case "keys": keysHelp(); break;
     case "add": HOST?.postMessage({ type: "add" }); break;
+    case "display": e.stopPropagation(); toggleDisplay(); break;
+    case "retry": delete FAILED[t.dataset.id]; renderDoc(); break;
+    case "dset": { const k = t.dataset.k, v = t.dataset.v; setDisplay({ [k]: k === "wrap" ? v === "true" : v }); break; }
+    case "dplain": setDisplay({ add: "none", flag: "none", syntax: "off" }); break;
+    case "dreset": setDisplay({ ...DISPLAY_DEFAULT }); break;
+    case "gh-here": { const u = await githubLink(here()); if (u) openURL(u); break; }
+    case "link-here": { const u = await githubLink(here()); if (u) copyText(u, "Link copied"); break; }
+    case "edit-here": { const h = here(); if (h) openInEditor(h.file.idx, h.line); break; }
+    case "copy-branch": { const it = ITEMS.find((x) => x.id === S.id); if (it) copyText(it.head, `Copied ${it.head}`); break; }
     case "addpath": $("#doc").innerHTML = loaderHTML(`Reading ${t.querySelector(".wl-name")?.textContent || "the repository"}`); HOST?.postMessage({ type: "addpath", path: t.dataset.path }); break;
     case "unrepo": e.stopPropagation(); HOST?.postMessage({ type: "unrepo", repo: t.dataset.repo }); break;
     case "theme": toggleTheme(); break;
@@ -1105,6 +1198,7 @@ document.addEventListener("keydown", (e) => {
   // Holding a key repeats moves (j k n p) but never flips a toggle back and forth.
   if (e.repeat && !"jknp".includes(k)) return;
   if (k === "z" && undoFn) { e.preventDefault(); $("#toast [data-act=undo]")?.click(); return; }
+  if (k === "Escape" && dispOpen()) { toggleDisplay(false); return; }
   if (k === "Escape") { if (S.dismissing) { const f = S.dismissing; S.dismissing = null; rerenderNote(f); } closeDrawers(); return; }
   const acts = {
     j: () => step(1), k: () => step(-1), n: () => moveChange(1), p: () => moveChange(-1),
@@ -1114,7 +1208,7 @@ document.addEventListener("keydown", (e) => {
     o: () => { S.showOld = !S.showOld; save(); render(); },
     x: () => document.querySelector(".bar [data-act=review]")?.click(),
     d: () => { if (S.cur) { S.dismissing = S.cur; rerenderNote(S.cur); document.querySelector(".dismiss-form input")?.focus(); } },
-    e: openExport, r: () => { S.tab = S.tab === "rules" ? "changes" : "rules"; S.focusRule = null; render(); }, t: toggleTheme, s: cycleSkin, "?": keysHelp,
+    a: () => toggleDisplay(), e: openExport, r: () => { S.tab = S.tab === "rules" ? "changes" : "rules"; S.focusRule = null; render(); }, t: toggleTheme, s: cycleSkin, "?": keysHelp,
   };
   if (acts[k]) { e.preventDefault(); acts[k](); }
 });
