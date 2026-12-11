@@ -258,8 +258,20 @@ def upper():
     return g
 
 
+def nine_leg(cx=8.5, cy=15.5, lean=33):
+    """The 9's leg: the bowl's stroke carried on as a straight line, its edges tangent to the bowl inside and out.
+
+    It drops from where the outer edge leaves the circle to the baseline. The 6 is the same figure turned over.
+    """
+    sn, cs = math.sin(math.radians(lean)), math.cos(math.radians(lean))
+    at = lambda k, y: (cx + (k + sn * (y - cy)) / cs, y)  # the point at height y on the line n.(p - c) = k
+    top = cy - (R + H) * sn
+    return [at(R - H, 0), at(R + H, 0), at(R + H, top), at(R - H, top)]
+
+
 def figures():
     g = {}
+    leg = nine_leg()
     g["zero"] = U_(sector(8.5, 8.5, R, 180, 360), sector(8.5, 15.5, R, 0, 180), rect(0, 8.5, S, 15.5), rect(13, 8.5, 17, 15.5)), 17
     g["one"] = U_(stem(6, 0, CAP), poly((4.8, CAP), (10, CAP), (5.2, 17.4), (0, 17.4))), 10
     a = math.radians(-38)
@@ -268,10 +280,10 @@ def figures():
     g["three"] = U_(sector(7.4, 17.6, 4.4, -90, 150), sector(7.4, 7.6, 5.6, -150, 90), rect(4.4, 11.2, 7.4, 15.2)), 15
     g["four"] = U_(poly((10.1, CAP), (15, CAP), (4.9, 9), (0, 9)), rect(0, 5, 17.4, 9), stem(11, 0, CAP)), 17.4
     g["five"] = U_(sector(8.5, 7.6, 5.6, -150, 121.2), rect(3.6, 12, 7.6, CAP), rect(3.6, CAP - S, 15.6, CAP)), 16.1
-    g["six"] = U_(ring(8.5, 8.5), poly((1.6, 9), (6.6, 9), (14.6, CAP), (9.6, CAP))), 17
+    g["six"] = U_(ring(8.5, 8.5), poly(*[(17 - x, CAP - y) for x, y in leg])), 17
     g["seven"] = U_(rect(0, CAP - S, 16, CAP), poly((11.1, CAP - S), (16, CAP - S), (8.4, 0), (3.5, 0))), 16
     g["eight"] = U_(ring(7, 18, 4), ring(7, 7, 5)), 14
-    g["nine"] = U_(ring(8.5, 15.5), poly((2.4, 0), (7.4, 0), (15.4, 15), (10.4, 15))), 17
+    g["nine"] = U_(ring(8.5, 15.5), poly(*leg)), 17
     return g
 
 
