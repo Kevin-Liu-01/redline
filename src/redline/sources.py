@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -107,9 +108,11 @@ def github_pr(repo: Path, github: str, number: int, fetch: bool = True) -> Chang
 
 def folder_pair(before: Path, after: Path, *, id: str, title: str) -> Change:
     """Two folders on disk, compared like a commit. Used for the demo and for quick experiments."""
-    diff = run(["git", "diff", "--no-index", "--no-color", "-M", "--src-prefix=a/", "--dst-prefix=b/", str(before), str(after)], check=True)
+    # git runs in the folders' common parent, so the diff and the key hashed from it are the same in every checkout
+    parent = Path(os.path.commonpath([before.resolve(), after.resolve()]))
+    b, a = before.resolve().relative_to(parent).as_posix(), after.resolve().relative_to(parent).as_posix()
+    diff = run(["git", "diff", "--no-index", "--no-color", "-M", "--src-prefix=a/", "--dst-prefix=b/", b, a], cwd=parent, check=True)
     text = diff.decode("utf-8", "replace")
-    b, a = str(before).lstrip("/"), str(after).lstrip("/")
     files = parse_diff(text)
     for f in files:
         for attr, root in (("path", a), ("old_path", b)):
