@@ -6,6 +6,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 from redline.diff import parse_diff
 from redline.engine import analyze, analyze_text
 from redline.lexer import Source, language_of
@@ -123,6 +125,25 @@ def test_column_without_migration():
     new_table = FileContext("src/db.py", SCHEMA, added=set(range(1, 9)))
     for files in ([FileContext("src/db.py", SCHEMA, **edit), migration], [new_table]):
         assert not any(f.rule == "column-without-migration" for fs in analyze(files, RULES).values() for f in fs)
+
+
+@pytest.mark.parametrize("path, text", [
+    ("migrations/versions/0002.py", 'def upgrade():\n    op.add_column("accounts", sa.Column("plan", sa.Text()))\n'),
+    ("db/migrate/0002_add_plan.rb", "class AddPlan < ActiveRecord::Migration[7.1]\n  def change\n    add_column :accounts, :plan, :string\n  end\nend\n"),
+    ("migrations/0002.ts", 'export const up = (knex) => knex.schema.alterTable("accounts", (t) => {\n  t.text("plan");\n});\n'),
+    ("app/migrations/0002_plan.py", 'operations = [\n    migrations.AddField(\n        model_name="account",\n        name="plan",\n        field=models.TextField(null=True),\n    ),\n]\n'),
+])
+def test_column_without_migration_accepts_migration_tools(path, text):
+    edit = dict(added={4, 5}, deleted=["    name TEXT NOT NULL"])
+    files = [FileContext("src/db.py", SCHEMA, **edit), FileContext(path, text, added=set(range(1, text.count("\n") + 2)))]
+    assert not any(f.rule == "column-without-migration" for fs in analyze(files, RULES).values() for f in fs)
+
+
+def test_column_without_migration_other_column_still_flags():
+    edit = dict(added={4, 5}, deleted=["    name TEXT NOT NULL"])
+    other = FileContext("db/migrate/0002.rb", "add_column :accounts, :tier, :string\n", added={1})
+    found = analyze([FileContext("src/db.py", SCHEMA, **edit), other], RULES)["src/db.py"]
+    assert [f.line for f in found if f.rule == "column-without-migration"] == [5]
 
 
 def test_config_words_custom_rules_disable_and_severity(tmp_path):
