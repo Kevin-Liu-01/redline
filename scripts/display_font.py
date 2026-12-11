@@ -149,6 +149,8 @@ def keep(shape, region) -> pathops.Path:
 
 
 BIG = 99
+NINE_TURN = -33  # where the 9's leg leaves its bowl, in degrees
+TWO_TURN = -54.8  # where the 2's diagonal leaves its bowl, so its inner edge lands on the base bar's corner
 
 
 # ---------------------------------------------------------------- glyphs: (shape, ink width); ink starts at x=0
@@ -258,32 +260,34 @@ def upper():
     return g
 
 
-def nine_leg(cx=8.5, cy=15.5, lean=33):
-    """The 9's leg: the bowl's stroke carried on as a straight line, its edges tangent to the bowl inside and out.
+def run_off(cx, cy, r, a, floor=0.0, left=-BIG) -> pathops.Path:
+    """A bowl's stroke carried on as a straight line from angle a, clockwise, edges tangent to the bowl inside and out.
 
-    It drops from where the outer edge leaves the circle to the baseline. The 6 is the same figure turned over.
+    The line ends at the height `floor` and is cut at `left`. The 2's diagonal and the legs of 6 and 9 are drawn this way.
     """
-    sn, cs = math.sin(math.radians(lean)), math.cos(math.radians(lean))
-    at = lambda k, y: (cx + (k + sn * (y - cy)) / cs, y)  # the point at height y on the line n.(p - c) = k
-    top = cy - (R + H) * sn
-    return [at(R - H, 0), at(R + H, 0), at(R + H, top), at(R - H, top)]
+    nx, ny = math.cos(math.radians(a)), math.sin(math.radians(a))
+    at = lambda k, t: (cx + k * nx + t * ny, cy + k * ny - t * nx)
+    far = 3 * CAP
+    return keep(poly(at(r - H, 0), at(r + H, 0), at(r + H, far), at(r - H, far)), rect(left, floor, BIG, BIG))
 
 
 def figures():
     g = {}
-    leg = nine_leg()
     g["zero"] = U_(sector(8.5, 8.5, R, 180, 360), sector(8.5, 15.5, R, 0, 180), rect(0, 8.5, S, 15.5), rect(13, 8.5, 17, 15.5)), 17
     g["one"] = U_(stem(6, 0, CAP), poly((4.8, CAP), (10, CAP), (5.2, 17.4), (0, 17.4))), 10
-    a = math.radians(-38)
-    jx, jy = 8.5 + R * math.cos(a), 15.5 + R * math.sin(a)
-    g["two"] = U_(sector(8.5, 15.5, R, -38, 168), keep(diag(jx - 0.2, jy + 0.6, 3.2, S - 0.6), rect(-1, S - 1, BIG, jy + 0.6)), rect(0, 0, 17, S)), 17
+    g["two"] = U_(sector(8.5, 15.5, R, TWO_TURN, 168), run_off(8.5, 15.5, R, TWO_TURN, left=0), rect(0, 0, 17, S)), 17
     g["three"] = U_(sector(7.4, 17.6, 4.4, -90, 150), sector(7.4, 7.6, 5.6, -150, 90), rect(4.4, 11.2, 7.4, 15.2)), 15
     g["four"] = U_(poly((10.1, CAP), (15, CAP), (4.9, 9), (0, 9)), rect(0, 5, 17.4, 9), stem(11, 0, CAP)), 17.4
-    g["five"] = U_(sector(8.5, 7.6, 5.6, -150, 121.2), rect(3.6, 12, 7.6, CAP), rect(3.6, CAP - S, 15.6, CAP)), 16.1
-    g["six"] = U_(ring(8.5, 8.5), poly(*[(17 - x, CAP - y) for x, y in leg])), 17
+    # The 5's bowl ends where it meets the stem's left edge, and the stem stops on that same cut, so they join flush.
+    fc, fr = (8.5, 7.6), 5.6
+    end = 180 - math.degrees(math.acos((fc[0] - 3.6) / (fr + H)))
+    cut = lambda x: fc[1] + (x - fc[0]) * math.tan(math.radians(end))
+    stem5 = pathops.op(poly((3.6, CAP), (7.6, CAP), (7.6, cut(7.6)), (3.6, cut(3.6))), disc(*fc, fr - H), Op.DIFFERENCE)
+    g["five"] = U_(sector(*fc, fr, -150, end), stem5, rect(3.6, CAP - S, 15.6, CAP)), 16.1
+    g["six"] = U_(ring(8.5, 8.5), run_off(8.5, 15.5, R, NINE_TURN).transform(-1, 0, 0, -1, 17, CAP)), 17
     g["seven"] = U_(rect(0, CAP - S, 16, CAP), poly((11.1, CAP - S), (16, CAP - S), (8.4, 0), (3.5, 0))), 16
     g["eight"] = U_(ring(7, 18, 4), ring(7, 7, 5)), 14
-    g["nine"] = U_(ring(8.5, 15.5), poly(*leg)), 17
+    g["nine"] = U_(ring(8.5, 15.5), run_off(8.5, 15.5, R, NINE_TURN)), 17
     return g
 
 
