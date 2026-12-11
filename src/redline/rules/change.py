@@ -89,14 +89,34 @@ _ALTER_ADD = re.compile(
     r"add\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?[\"`\[]?(\w+)",
     re.I,
 )
+# The same step written through a migration tool: Alembic, Rails and Knex name the table and the column.
+_ORM_ADD = (
+    re.compile(r"\badd_column\(\s*[\"'](\w+)[\"']\s*,\s*(?:sa\.|sqlalchemy\.)?Column\(\s*[\"'](\w+)"),
+    re.compile(r"\badd_column\s*\(?\s*:(\w+)\s*,\s*:(\w+)"),
+)
+_KNEX_ALTER = re.compile(r"\b(?:alterTable|table)\(\s*[\"'](\w+)[\"']\s*,\s*(?:async\s*)?\(?\s*(\w+)\s*\)?\s*=>\s*\{(.*?)\}\s*\)", re.S)
+# Django names the model, not the table, so only the column is known.
+_DJANGO_ADD = re.compile(r"\bAddField\([^)]*?\bname\s*=\s*[\"'](\w+)[\"']", re.S)
 _LEADING_NAME = re.compile(r"\s*[\"`\[]?(\w+)")
 _NOT_A_COLUMN = {"primary", "unique", "constraint", "foreign", "check", "exclude", "key", "index"}
+
+
+def _migrated(files: list[FileContext]) -> set[tuple[str, str]]:
+    """(table, column) pairs the change adds to existing tables. A table of "*" matches any table."""
+    pairs = set()
+    for f in files:
+        for pattern in (_ALTER_ADD, *_ORM_ADD):
+            pairs |= {(t.lower(), c.lower()) for t, c in pattern.findall(f.text)}
+        for table, var, body in _KNEX_ALTER.findall(f.text):
+            pairs |= {(table.lower(), c.lower()) for c in re.findall(rf"\b{re.escape(var)}\.\w+\(\s*[\"'](\w+)[\"']", body)}
+        pairs |= {("*", c.lower()) for c in _DJANGO_ADD.findall(f.text)}
+    return pairs
 
 
 def column_without_migration(files: list[FileContext]) -> dict[str, list[Finding]]:
     """A column added inside a `CREATE TABLE IF NOT EXISTS` the change did not create, with no `ALTER TABLE` for it."""
     found: dict[str, list[Finding]] = {}
-    migrated = {(t.lower(), c.lower()) for f in files for t, c in _ALTER_ADD.findall(f.text)}
+    migrated = _migrated(files)
     for ctx in files:
         if ctx.lang not in ("sql", "py", "ts", "c") or ctx.is_test:
             continue
@@ -120,7 +140,7 @@ def column_without_migration(files: list[FileContext]) -> dict[str, list[Finding
                 col = _LEADING_NAME.match(text)
                 if not col or text.lstrip().startswith("--") or col.group(1).lower() in _NOT_A_COLUMN | edited:
                     continue
-                if (m.group(1).lower(), col.group(1).lower()) in migrated:
+                if {(m.group(1).lower(), col.group(1).lower()), ("*", col.group(1).lower())} & migrated:
                     continue
                 found.setdefault(ctx.path, []).append(Finding(
                     "column-without-migration", n, [col.span(1)],
