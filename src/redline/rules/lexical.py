@@ -28,6 +28,46 @@ def _junk_drawer(ctx):
             return
 
 
+_CHANGELOG_MESSAGE = "This comment narrates the edit ({match}). Git already records what changed; the comment will be wrong after the next edit."
+_CHANGELOG_OPENER = re.compile(
+    r"^(\s*(?://+|#+|--|/?\*+)\s*)((?:added|updated|changed|modified|fixed|removed|replaced|refactored|moved|renamed)\b|new:|(?:fix|change|update)\s+for\b)", re.I
+)
+_COMMENT_BODY = re.compile(r"^\s*(?://+|#+|--|/?\*+)\s*(.*?)\s*$")
+
+
+def _continues_sentence(prev: str) -> bool:
+    """True when the comment line above ends mid-sentence, so this line's first word is not a sentence start."""
+    m = _COMMENT_BODY.match(prev)
+    body = m.group(1) if m else ""
+    return bool(body) and body[-1] not in ".:;!?" and not body.endswith("*/")
+
+
+def _changelog_opener(ctx):
+    """Flags a comment that opens with an edit verb (`// Added retry`). A lowercase verb at the start of a wrapped
+    comment line continues the sentence above (`a limit that another write\n * changed meanwhile`) and stays clean."""
+    lines = ctx.src.lines("comment")
+    for i, line in enumerate(lines):
+        m = _CHANGELOG_OPENER.match(line)
+        if not m:
+            continue
+        word = m.group(2)
+        if word[0].islower() and i > 0 and _continues_sentence(lines[i - 1]):
+            continue
+        start = m.start(2)
+        matched = ctx.lines[i][start:m.end(2)] if i < len(ctx.lines) else word
+        yield Finding("changelog-comment", i + 1, [(start, m.end(2))], _CHANGELOG_MESSAGE.replace("{match}", matched))
+
+
+# A digest used as a name, not a check: a git blob id (`blob <size>\\0` header), a key over serialized data, a value
+# assigned to an id or key, or a digest cut short. Any word of a secret on the line keeps the flag.
+_HASH_AS_ID = (
+    r"^(?!.*(?i:password|passwd|secret|token|sign|hmac|auth|salt|nonce|otp|credential|api_?key))"
+    r".*(?:[\"'`]blob\s|JSON\.stringify\(|json\.dumps\("
+    r"|(?:\b|_)(?:id|ids|key|keys|etag|fingerprint|dedupe?|cache_?key)\s*[:=]|[a-z](?:Id|Key|Etag|Fingerprint)\s*[:=]"
+    r"|hexdigest\(\)\s*\[\s*:|digest\(\s*[\"']hex[\"']\s*\)\.slice\(\s*0\s*,)"
+)
+
+
 RULES: list[Rule] = [
     # AI tells ---------------------------------------------------------------------------------
     Rule(
@@ -52,15 +92,30 @@ RULES: list[Rule] = [
     Rule(
         id="changelog-comment", title="Change-log comment", severity="medium", category="slop", research="changelog-comment",
         patterns=(
-            P(r"^\s*(?://+|#+|/?\*+)\s*(?:(?:added|updated|changed|modified|fixed|removed|replaced|refactored|moved|renamed)\b|new:|(?:fix|change|update)\s+for\b)", where="comment", flags=I),
-            P(r"\b(?:previously|no longer|now uses|was changed|changed from|updated to|instead of the old)\b", where="comment", flags=I),
+            P(r"\b(?:previously(?=,|\s+(?:this|it|we|used|was|were|called|returned|did)\b)"
+              r"|no longer (?:uses?|used|needed|required|necessary|calls?|called|supported|imported|depends on|relies on)\b"
+              r"|now uses\b|(?:was|were|has been|have been) (?:changed|updated|renamed|moved|replaced) (?:to|from|with)\b"
+              r"|updated to use\b|instead of the old\b)", where="comment", flags=I),
         ),
-        message="This comment narrates the edit ({match}). Git already records what changed; the comment will be wrong after the next edit.",
+        check=_changelog_opener,
+        message=_CHANGELOG_MESSAGE,
         why="Comments like `// Added retry` or `// now uses the new client` describe the diff, not the code. They are true for one commit and misleading forever after.",
         fix="Delete it, or rewrite it to say why the code is the way it is. Put the history in the commit message.",
         bad="// Updated to use the new retry helper\nawait withRetry(send);", good="// The upstream drops the first request after idle, so retry once.\nawait withRetry(send);",
-        hits=("// Added caching for speed\nconst c = new Map();", ("src/app.py", "# Fixed the bug with empty lists\nx = 1\n"), "// now uses the shared client"),
-        clean=("// Cache by id: lookups repeat within one request.\nconst c = new Map();", 'const label = "Added";'),
+        hits=(
+            "// Added caching for speed\nconst c = new Map();", ("src/app.py", "# Fixed the bug with empty lists\nx = 1\n"), "// now uses the shared client",
+            "// The parser no longer uses regex (moved to lexer.ts)", "// The timeout was changed to 30s", "/**\n * Loads the user.\n * Changed to read from the cache first.\n */",
+            ("src/app.py", "# Previously, this called the API twice\n"),
+        ),
+        clean=(
+            "// Cache by id: lookups repeat within one request.\nconst c = new Map();", 'const label = "Added";',
+            "/**\n * The write matches the whole config it read, so a limit that another write\n * changed meanwhile is read again.\n */",
+            "// Reads its record until it no longer runs, then returns the last record.",
+            "// A closing mark is stale once the call that wrote it can no longer run or answer.",
+            ("src/q.sql", "-- A resumed pause has a later turn, so it no longer holds the job.\nSELECT 1;\n"),
+            ("src/app.py", "# Keep rows that another worker\n# updated since the read.\nx = 1\n"),
+            "// Returns the previously saved token.",
+        ),
     ),
     Rule(
         id="placeholder-code", title="Placeholder instead of code", severity="high", category="slop", research="placeholder-code",
@@ -793,12 +848,24 @@ RULES: list[Rule] = [
     Rule(
         id="weak-hash", title="Weak hash", severity="low", category="security", research="weak-crypto",
         languages=("ts", "py"),
-        patterns=(P(r"createHash\(\s*[\"'](?:md5|sha1)[\"']\s*\)|\bhashlib\.(?:md5|sha1)\(", where="any", unless=r"usedforsecurity\s*=\s*False"),),
+        patterns=(P(r"createHash\(\s*[\"'](?:md5|sha1)[\"']\s*\)|\bhashlib\.(?:md5|sha1)\(", where="any", unless=_HASH_AS_ID),),
         message="`{match}` is broken for security use.",
         why="MD5 and SHA-1 have practical collisions. Fine for cache keys, wrong for passwords, signatures or integrity checks.",
         fix="SHA-256 for integrity, a password hash (argon2, bcrypt, scrypt) for passwords. Mark non-security uses explicitly.",
         bad="crypto.createHash('md5').update(password)", good="await argon2.hash(password)",
-        hits=("crypto.createHash('md5');", ("src/app.py", "hashlib.md5(b)\n")), clean=("crypto.createHash('sha256');",),
+        hits=(
+            "crypto.createHash('md5');", ("src/app.py", "hashlib.md5(b)\n"),
+            "const key = createHash('sha1').update(password).digest('hex');",
+            ("src/app.py", "sig = hashlib.sha1(secret + json.dumps(body).encode()).hexdigest()\n"),
+        ),
+        clean=(
+            "crypto.createHash('sha256');",
+            ("src/app.py", 'return hashlib.sha1(b"blob %d\\0" % len(data) + data).hexdigest()\n'),
+            "const oid = createHash('sha1').update(`blob ${buf.length}\\0`).update(buf).digest('hex');",
+            "await report(store, createHash('sha1').update(JSON.stringify(bug)).digest('hex'), bug);",
+            "const cacheKey = createHash('md5').update(url).digest('hex');",
+            ("src/app.py", "short = hashlib.sha1(path.encode()).hexdigest()[:12]\n"),
+        ),
     ),
     Rule(
         id="insecure-random", title="Math.random for a secret", severity="medium", category="security", research="weak-crypto",

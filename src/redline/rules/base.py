@@ -32,7 +32,23 @@ _TEST_PATH = re.compile(
 _GENERATED_PATH = re.compile(
     r"(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|uv\.lock|poetry\.lock|Cargo\.lock|go\.sum|Gemfile\.lock|composer\.lock)$"
     r"|\.min\.(js|css)$|\.map$|(^|/)(dist|build|vendor|node_modules|__snapshots__|\.next)/|\.snap$|\.pb\.go$|_pb2\.py$|\.generated\.\w+$"
+    r"|(^|/)prisma/typed-sql/"
 )
+# A generator stamps its output in a comment on one of the first lines: `@generated`, "this file is generated",
+# or a line that says the file is generated and must not be edited, as Go's `Code generated ... DO NOT EDIT.` does.
+_GENERATED_MARK = re.compile(
+    r"@generated\b|\bthis (?:file|code) (?:is|was|has been) (?:auto-?|automatically )?generated\b"
+    r"|\bgenerated\b.*\bdo not (?:edit|modify)\b|\bdo not (?:edit|modify)\b.*\bgenerated\b",
+    re.I,
+)
+_COMMENT_LINE = re.compile(r"^\s*(?://|#|--|/\*|\*|<!--|\"\"\"|''')")
+_HEADER_LINES = 10
+
+
+def has_generated_header(text: str) -> bool:
+    """True when a comment on one of the first lines stamps the file as generated."""
+    head = text.split("\n", _HEADER_LINES)[:_HEADER_LINES]
+    return any(_COMMENT_LINE.match(line) and _GENERATED_MARK.search(line) for line in head)
 
 
 def is_test_path(path: str) -> bool:
@@ -41,6 +57,11 @@ def is_test_path(path: str) -> bool:
 
 def is_generated_path(path: str) -> bool:
     return bool(_GENERATED_PATH.search(path))
+
+
+def is_generated(path: str, text: str | None) -> bool:
+    """A generated file: by its path, or by the stamp in its first lines."""
+    return is_generated_path(path) or (text is not None and has_generated_header(text))
 
 
 @dataclass

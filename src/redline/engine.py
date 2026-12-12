@@ -5,14 +5,14 @@ from __future__ import annotations
 from collections import defaultdict
 
 from .rules import FileContext, Finding, Rule
-from .rules.base import is_generated_path
+from .rules.base import is_generated
 
 
 def analyze(files: list[FileContext], rules: list[Rule]) -> dict[str, list[Finding]]:
     """Findings per path, sorted by line. Every finding says whether the change added it."""
     by_path = {ctx.path: ctx for ctx in files}
     out: dict[str, list[Finding]] = defaultdict(list)
-    live = [ctx for ctx in files if not is_generated_path(ctx.path)]
+    live = [ctx for ctx in files if not is_generated(ctx.path, ctx.text)]
 
     for ctx in live:
         checks: dict = {}

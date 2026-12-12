@@ -18,7 +18,7 @@ from .engine import analyze
 from .lexer import language_of
 from .prompts import TEMPLATES
 from .rules import CATEGORIES, FileContext, Rule, load_rules
-from .rules.base import is_generated_path, is_test_path
+from .rules.base import is_generated, is_test_path
 from .sources import Change, SourceError, folder_pair, git, git_range, github_pr, slug
 
 MAX_LINES = 8_000
@@ -104,7 +104,7 @@ def change_detail(change: Change, rules: list[Rule], options: dict) -> tuple[dic
         texts[f.path] = new
         # Without the whole file (a pasted diff), rules read the hunks laid out at their real line numbers.
         scan = new if new is not None else sparse_text(f)
-        if is_generated_path(f.path):
+        if is_generated(f.path, new):
             continue
         old = change.read_old(f) if f.status != "added" else None
         contexts.append(FileContext(path=f.path, text=scan, added=f.added_lines, deleted=f.deleted_text, old_text=old, options=options))
@@ -126,7 +126,7 @@ def change_detail(change: Change, rules: list[Rule], options: dict) -> tuple[dic
                 sev[severity[x.rule]] += 1
         files.append({
             "path": f.path, "old": f.old_path if f.old_path != f.path else None, "status": f.status, "lang": language_of(f.path),
-            "test": is_test_path(f.path), "generated": is_generated_path(f.path), "binary": f.binary, "add": add, "del": rem,
+            "test": is_test_path(f.path), "generated": is_generated(f.path, text), "binary": f.binary, "add": add, "del": rem,
             "lines": None if too_big else lines, "hunks": _hunks_json(f), "findings": [x.to_json() for x in found],
         })
     files.sort(key=lambda x: (x["generated"], x["path"]))
