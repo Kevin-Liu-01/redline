@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 from .base import Pattern as P
-from .base import Finding, Rule
+from .base import FileContext, Finding, Rule, finding_at
 
 I = re.I
 SCRIPT_PATHS = r"(^|/)(scripts?|bin|tools|cli)/|(^|/)(cli|__main__|manage|setup|conftest)\.py$|(^|/)cli\.[cm]?[jt]sx?$|\.config\.[cm]?[jt]s$|(^|/)config/"
@@ -68,6 +68,141 @@ _HASH_AS_ID = (
 )
 
 
+# A suppression that names the rule it turns off and gives its reason in the same comment, as in
+# `noqa: BLE001 - the boundary reports it` or `eslint-disable-next-line no-console -- the CLI prints it`.
+_SUPPRESS_WITH_REASON = (
+    r"(?i)(?:noqa|eslint-disable(?:-next-line|-line)?|oxlint-disable(?:-next-line|-line)?|biome-ignore(?:-all)?|pylint:\s*disable|type:\s*ignore|pyright:\s*ignore)"
+    r"\s*[:=]?\s*\[?[\w/@.,-]+\]?\s*(?:--|-|:|;|#)\s*[a-z][\w'`-]*\s+[\w'`-]+"
+)
+
+
+# silent-default ------------------------------------------------------------------------------
+_TS_FALLBACK = re.compile(r"\?\?\s*(?:\[\s*\]|\{\s*\}|\"\"|''|``)(?![\w.])")
+_PY_FALLBACK = re.compile(r"\.get\([^()]*,\s*(?:\"\"|''|\[\s*\]|\{\s*\})\s*\)")
+_ZOD_CATCH = re.compile(r"\.catch\(\s*(?!\(|async\b|function\b)[^()]*\)")
+_ZOD_SCHEMA = re.compile(r"\bz\.\w+\(")
+_TS_LEFT_NAME = re.compile(r"([\w$]+)\s*\??\s*$")
+_MULTIMAP_READ = re.compile(r"\.get\([^()]*\)\s*$")
+_ERROR_LINE = re.compile(r"\bthrow\b|\bnew\s+\w*Error\(|\b(?:logger|log|console)\.\w+\(")
+_SILENT_MESSAGE = "Falls back to an empty value ({match}). If the data is missing by mistake, this hides it."
+
+
+def _in_template_hole(raw: str, at: int) -> bool:
+    """True when offset `at` sits inside a `${...}` of a template literal on this line."""
+    hole = raw.rfind("${", 0, at)
+    return hole >= 0 and raw.find("}", hole, at) < 0
+
+
+def _optional_in_file(ctx: FileContext, name: str) -> bool:
+    """True when this file declares `name` optional: `name?:` or `name: T | undefined`."""
+    return re.search(rf"\b{re.escape(name)}\?\s*:|\b{re.escape(name)}\s*:[^;\n=]*\|\s*undefined\b", ctx.text) is not None
+
+
+def _silent_default(ctx: FileContext):
+    """An empty fallback where the data should be there. A fallback in an error message, a multimap read
+    (`map.get(k) ?? []`), a field the file declares optional, and a counter's `.get(k, 0)` are expected."""
+    code = ctx.src.lines("code")
+    for idx, line in enumerate(code):
+        raw = ctx.lines[idx] if idx < len(ctx.lines) else line
+        if ctx.lang == "ts":
+            for m in _TS_FALLBACK.finditer(line):
+                left = line[: m.start()]
+                name = _TS_LEFT_NAME.search(left)
+                multimap = _MULTIMAP_READ.search(left) is not None and m.group(0).replace(" ", "").endswith("[]")
+                if (_in_template_hole(raw, m.start()) or _ERROR_LINE.search(raw) or multimap
+                        or (name and _optional_in_file(ctx, name.group(1)))):
+                    continue
+                yield Finding("silent-default", idx + 1, [(m.start(), m.end())], _SILENT_MESSAGE.replace("{match}", raw[m.start():m.end()]))
+                break
+            m = _ZOD_CATCH.search(line)
+            if m and _ZOD_SCHEMA.search(line):
+                yield Finding("silent-default", idx + 1, [(m.start(), m.end())],
+                              f"`{raw[m.start():m.end()]}` replaces data that fails the schema with a default. Bad input passes as good.")
+        elif ctx.lang == "py":
+            m = _PY_FALLBACK.search(line)
+            if m:
+                yield Finding("silent-default", idx + 1, [(m.start(), m.end())], _SILENT_MESSAGE.replace("{match}", raw[m.start():m.end()]))
+
+
+# debug-print ---------------------------------------------------------------------------------
+_PY_PRINT = re.compile(r"^\s*print\(")
+_TO_STDERR = re.compile(r"\bfile\s*=\s*sys\.stderr\b")
+PY_COMMAND = re.compile(r"""^if\s+__name__\s*==\s*["']__main__["']\s*:|\bargparse\b|\bimport\s+(?:click|typer)\b""", re.M)
+
+
+def _py_print(ctx: FileContext):
+    """A `print` in a library module. A command module (a `__main__` block, argparse, click or typer) prints its
+    output on purpose, and a print to stderr is a log line."""
+    if ctx.lang != "py" or re.search(SCRIPT_PATHS, ctx.path) or PY_COMMAND.search(ctx.text):
+        return
+    for idx, line in enumerate(ctx.src.lines("code")):
+        m = _PY_PRINT.match(line)
+        if m and not _TO_STDERR.search(ctx.lines[idx]):
+            start = len(line) - len(line.lstrip())
+            yield Finding("debug-print", idx + 1, [(start, m.end() - 1)], "`print` left in shipped code.")
+
+
+# jsonb-hot-read ------------------------------------------------------------------------------
+_SQL_TOKEN = re.compile(
+    r"\b(?P<kw>select|from|where|join|on|order\s+by|group\s+by|having|returning|set|values|limit|union|insert|update|delete)\b"
+    r"|(?P<json>->>|#>>|\s->\s*'|\bjsonb_extract_path(?:_text)?\()",
+    re.I,
+)
+_SQL_FILTER = {"where", "on", "order by", "group by", "having"}
+_STATEMENT_END = re.compile(r";|\bselect\b", re.I)
+_ROW_BOUND = re.compile(r"\b(?:where|limit|fetch\s+first)\b", re.I)
+_SPACES = re.compile(r"\s+")
+
+
+def _reads_every_row(view: str, at: int) -> bool:
+    """True when the statement from `at` to its end (`;` or the next SELECT) has no WHERE and no LIMIT."""
+    end = _STATEMENT_END.search(view, at)
+    rest = view[at : end.start() if end else len(view)]
+    return _ROW_BOUND.search(rest) is None
+
+
+def _jsonb_filter(ctx: FileContext):
+    """A JSON key read inside WHERE, JOIN ON, ORDER BY, GROUP BY or HAVING, where each row's whole document is
+    read to test the key, or in the SELECT list of a query with no WHERE or LIMIT, which reads every row's.
+    A key read for the rows a filtered query returns is display, not a hot read."""
+    view = ctx.src.view("code" if ctx.lang == "sql" else "string")
+    clause = ""
+    for m in _SQL_TOKEN.finditer(view):
+        if m.group("kw"):
+            clause = _SPACES.sub(" ", m.group("kw").lower())
+        elif clause in _SQL_FILTER or (clause == "select" and _reads_every_row(view, m.end())):
+            start = m.start("json") + (len(m.group("json")) - len(m.group("json").lstrip()))
+            what = "Reads a key out of a JSON column for every row" if clause == "select" else "Filters or sorts on a key inside a JSON column"
+            yield finding_at(ctx, "jsonb-hot-read", start, m.end("json"),
+                             f"{what} ({m.group('json').strip()}). Postgres reads each row's whole document to get it.")
+
+
+# new-dependency ------------------------------------------------------------------------------
+_PKG_DEP = re.compile(r"^\s*\"(@?[\w.-]+(?:/[\w.-]+)?)\"\s*:\s*\"[\^~]?\d")
+_PKG_KEY = re.compile(r"\"(@?[\w.-]+(?:/[\w.-]+)?)\"\s*:")
+_PY_DEP = re.compile(r"^\s*\"([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\[[^\]]*\])?\s*(?:[<>=~!]=|[<>])\s*\d")
+_PY_DEP_NAME = re.compile(r"\"([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\[[^\]]*\])?\s*(?:[<>=~!]=|[<>])")
+
+
+def _new_dependency(ctx: FileContext):
+    """A dependency the base did not have. A line that only changed around a dependency the base already
+    listed, for a trailing comma or a version bump, adds nothing."""
+    if re.search(r"(^|/)package\.json$", ctx.path):
+        line_rx, key_rx = _PKG_DEP, _PKG_KEY
+    elif re.search(r"(^|/)pyproject\.toml$", ctx.path):
+        line_rx, key_rx = _PY_DEP, _PY_DEP_NAME
+    else:
+        return
+    before = "\n".join([ctx.old_text or "", *ctx.deleted])
+    known = {k.lower() for k in key_rx.findall(before)}
+    for idx, line in enumerate(ctx.lines):
+        m = line_rx.match(line)
+        if not m or m.group(1) in ("version", "node", "npm", "pnpm") or m.group(1).lower() in known:
+            continue
+        yield Finding("new-dependency", idx + 1, [(m.start(1) - 1, m.end(1) + 1)],
+                      f"Adds a dependency ({m.group(1)}). Check the platform or an existing package doesn't already do this.")
+
+
 RULES: list[Rule] = [
     # AI tells ---------------------------------------------------------------------------------
     Rule(
@@ -96,6 +231,7 @@ RULES: list[Rule] = [
               r"|no longer (?:uses?|used|needed|required|necessary|calls?|called|supported|imported|depends on|relies on)\b"
               r"|now uses\b|(?:was|were|has been|have been) (?:changed|updated|renamed|moved|replaced) (?:to|from|with)\b"
               r"|updated to use\b|instead of the old\b)", where="comment", flags=I),
+            P(r"\(#\d{2,}\)|\bPR\s*#?\d{2,}\b", where="comment", skip_path=r"\.(?:s?css|less|svg)$"),
         ),
         check=_changelog_opener,
         message=_CHANGELOG_MESSAGE,
@@ -106,6 +242,7 @@ RULES: list[Rule] = [
             "// Added caching for speed\nconst c = new Map();", ("src/app.py", "# Fixed the bug with empty lists\nx = 1\n"), "// now uses the shared client",
             "// The parser no longer uses regex (moved to lexer.ts)", "// The timeout was changed to 30s", "/**\n * Loads the user.\n * Changed to read from the cache first.\n */",
             ("src/app.py", "# Previously, this called the API twice\n"),
+            "// Keep the lock until the write lands (#6241).\nawait write();", "// See PR 6241 for the race.",
         ),
         clean=(
             "// Cache by id: lookups repeat within one request.\nconst c = new Map();", 'const label = "Added";',
@@ -115,6 +252,7 @@ RULES: list[Rule] = [
             ("src/q.sql", "-- A resumed pause has a later turn, so it no longer holds the job.\nSELECT 1;\n"),
             ("src/app.py", "# Keep rows that another worker\n# updated since the read.\nx = 1\n"),
             "// Returns the previously saved token.",
+            ("src/a.css", "/* brand gray (#333) */\n.a { color: #333; }\n"),
         ),
     ),
     Rule(
@@ -147,12 +285,16 @@ RULES: list[Rule] = [
     ),
     Rule(
         id="todo-marker", title="TODO left in", severity="low", category="slop", research="todo-marker",
-        patterns=(P(r"\b(?:TODO|FIXME|XXX|HACK)\b", where="comment"),),
-        message="A {match} left in the change. Do it now, file it, or delete it.",
+        patterns=(
+            P(r"\b(?:TODO|FIXME|XXX|HACK)\b", where="comment"),
+            P(r"\b(?:for\s+[A-Z][\w-]*\s+to\s+(?:confirm|decide|approve|check)|[A-Z][\w-]*'s\s+to\s+(?:confirm|decide|approve))\b", where="comment"),
+        ),
+        message="`{match}` left in the change. Do it now, file it, or delete it.",
         why="TODOs are where reviews hide unfinished work. They rarely get done and nobody owns them.",
         fix="Finish the work in this change, or open an issue and link it.",
         bad="// TODO: handle errors\nconst r = await send();", good="const r = await send(); // errors propagate to the caller",
-        hits=("// TODO: fix later", ("src/app.py", "# FIXME broken\n")), clean=('const todo = "TODO";', "// Todos load from the API."),
+        hits=("// TODO: fix later", ("src/app.py", "# FIXME broken\n"), "// proposed default, for Sam to confirm\nconst LIMIT = 4;", ("src/app.py", "# Sam's to confirm\nLIMIT = 4\n")),
+        clean=('const todo = "TODO";', "// Todos load from the API.", "// Waits for the user to confirm the upload.\nawait confirmUpload();"),
     ),
     Rule(
         id="assistant-voice", title="Chat voice in a comment", severity="medium", category="slop", research="assistant-voice",
@@ -230,13 +372,19 @@ RULES: list[Rule] = [
         languages=("ts", "py"),
         patterns=(
             P(r"\bconsole\.(?:log|debug|trace|dir|table)\(|\bdebugger\b", lang="ts", skip_path=SCRIPT_PATHS),
-            P(r"^\s*print\(|\bbreakpoint\(\)|\bpdb\.set_trace\(|^\s*import pdb\b|^\s*ic\(", lang="py", skip_path=SCRIPT_PATHS),
+            P(r"\bbreakpoint\(\)|\bpdb\.set_trace\(|^\s*import pdb\b|^\s*ic\(", lang="py", skip_path=SCRIPT_PATHS),
         ),
+        check=_py_print,
         message="`{match}` left in shipped code.",
         why="Debug prints leak data into logs, cost I/O on hot paths and bury real log lines. `debugger` and `breakpoint()` stop the process.",
         fix="Delete it, or use the project's logger at the right level.",
         bad='console.log("user", user);', good='logger.debug({ userId: user.id }, "loaded user");',
-        hits=("console.log(user);", ("src/app.py", "print(x)\n"), "debugger;"), clean=("logger.info(user.id);", ("scripts/run.py", "print(x)\n")),
+        hits=("console.log(user);", ("src/app.py", "print(x)\n"), "debugger;"),
+        clean=(
+            "logger.info(user.id);", ("scripts/run.py", "print(x)\n"),
+            ("src/commands.py", "import argparse, json\ndef main():\n    print(json.dumps({'ok': True}), flush=True)\n"),
+            ("src/app.py", "import sys\ndef warn(msg):\n    print(msg, file=sys.stderr)\n"),
+        ),
     ),
     Rule(
         id="merge-conflict", title="Merge conflict marker", severity="high", category="hygiene", research="merge-conflict",
@@ -290,10 +438,7 @@ RULES: list[Rule] = [
     ),
     Rule(
         id="new-dependency", title="New dependency", severity="low", category="design", research="new-dependency",
-        patterns=(
-            P(r"^\s*\"(@?[\w.-]+(?:/[\w.-]+)?)\"\s*:\s*\"[\^~]?\d", where="any", path=r"(^|/)package\.json$", unless=r"\"(?:version|node|npm|pnpm)\""),
-            P(r"^\s*\"[A-Za-z][A-Za-z0-9_.-]*\s*(?:\[[^\]]*\])?\s*(?:[<>=~!]=|[<>])\s*\d", where="any", path=r"(^|/)pyproject\.toml$"),
-        ),
+        check=_new_dependency,
         message="Adds a dependency ({match}). Check the platform or an existing package doesn't already do this.",
         why="Every dependency is code you ship, audit and upgrade forever. Models add packages for things the standard library already does.",
         fix="Use the standard library or a package you already have, or say in the PR why this one earns its place.",
@@ -407,17 +552,26 @@ RULES: list[Rule] = [
         hits=("const c = a?.b?.c?.d;",), clean=("const c = a?.b;",),
     ),
     Rule(
-        id="silent-default", title="Fallback hides missing data", severity="low", category="errors", research="defensive-code",
+        id="silent-default", title="Fallback hides missing data", severity="low", category="errors", research="defensive-code", scope="prod",
         languages=("ts", "py"),
-        patterns=(
-            P(r"\?\?\s*(?:\[\s*\]|\{\s*\}|\"\"|'')(?![\w.])", lang="ts"),
-            P(r"\.get\([^()]*,\s*(?:\"\"|''|\[\s*\]|\{\s*\}|0)\s*\)", lang="py"),
-        ),
-        message="Falls back to an empty value ({match}). If the data is missing by mistake, this hides it.",
+        check=_silent_default,
+        message=_SILENT_MESSAGE,
         why="Defaulting to `[]`, `{}` or `''` makes a missing field look like an empty one. The bug surfaces later as wrong output, not as an error.",
         fix="Fail loudly when the field is required; default only where empty is a real, expected value.",
         bad="const items = order.items ?? [];", good="const items = order.items; // required by the schema",
-        hits=("const a = b ?? [];", ("src/app.py", "x = d.get('k', '')\n")), clean=("const a = b ?? defaultItems;",),
+        hits=(
+            "const a = b ?? [];", ("src/app.py", "x = d.get('k', '')\n"), "const url = process.env.API_URL ?? '';",
+            "const Row = z.object({ tags: z.array(z.string()).catch([]) });",
+        ),
+        clean=(
+            "const a = b ?? defaultItems;",
+            "throw new Error(`upload failed: ${res.statusText ?? ''}`);",
+            "type Opts = { headers?: Record<string, string> };\nfunction send(o: Opts) {\n  return post(url, o.headers ?? {});\n}\n",
+            "const list = byKey.get(k) ?? [];\nlist.push(v);",
+            ("src/app.py", "def tally(row):\n    return row.get('checks', 0) + 1\n"),
+            ("src/a.test.ts", "const items = order.items ?? [];"),
+            "const p = fetchIt().catch(handleError);",
+        ),
     ),
     Rule(
         id="missing-timeout", title="Network call without a timeout", severity="medium", category="errors", research="missing-timeout",
@@ -462,13 +616,21 @@ RULES: list[Rule] = [
     ),
     Rule(
         id="lint-suppress", title="Lint or type check switched off", severity="medium", category="types", research="lint-suppress",
-        patterns=(P(r"eslint-disable|oxlint-disable|biome-ignore|tslint:disable|#\s*noqa\b|pylint:\s*disable|type:\s*ignore|pyright:\s*ignore|mypy:\s*ignore|pragma:\s*no\s*cover|\bNOLINT\b|//\s*nolint", where="comment", flags=I),),
+        patterns=(P(r"eslint-disable|oxlint-disable|biome-ignore|tslint:disable|#\s*noqa\b|pylint:\s*disable|type:\s*ignore|pyright:\s*ignore|mypy:\s*ignore|pragma:\s*no\s*cover|\bNOLINT\b|//\s*nolint", where="comment", flags=I,
+                      unless=_SUPPRESS_WITH_REASON),),
         message="`{match}` switches a check off here.",
         why="Each suppression is a finding someone decided not to fix. They pile up, and the linter stops meaning anything.",
         fix="Fix what the check found. If the rule is wrong for the project, change the config once, with a reason.",
         bad="// eslint-disable-next-line @typescript-eslint/no-explicit-any", good="(fix the type)",
-        hits=("// eslint-disable-next-line", ("src/app.py", "x = f()  # type: ignore\n"), ("src/app.py", "import a  # noqa\n")),
-        clean=("// disable the button while saving",),
+        hits=(
+            "// eslint-disable-next-line", ("src/app.py", "x = f()  # type: ignore\n"), ("src/app.py", "import a  # noqa\n"),
+            ("src/app.py", "import a  # noqa: F401\n"),
+        ),
+        clean=(
+            "// disable the button while saving",
+            ("src/app.py", "try:\n    run()\nexcept Exception:  # noqa: BLE001 - the process boundary reports every error\n    report()\n"),
+            "// eslint-disable-next-line no-console -- the CLI prints its result\nconsole.log(out);",
+        ),
     ),
     Rule(
         id="non-null-assertion", title="Non-null assertion", severity="low", category="types", research="any-type",
@@ -609,6 +771,24 @@ RULES: list[Rule] = [
         hits=(("playwright.config.ts", "export default { retries: 2 };"),), clean=(("playwright.config.ts", "export default { retries: 0 };"),),
     ),
     Rule(
+        id="wall-clock-assert", title="Asserts on wall time", severity="medium", category="tests", research="wall-clock-test", scope="test",
+        languages=("ts", "py"),
+        patterns=(
+            P(r"\bassert\b[^#\n]*\btime\.(?:time|monotonic|perf_counter)\(\)[^#\n]*[<>]|\bassert\s+elapsed\w*\s*[<>]", lang="py"),
+            P(r"\bexpect\(\s*(?:Date\.now\(\)|performance\.now\(\)|elapsed\w*)[^;]*\)\.toBe(?:LessThan|GreaterThan)", lang="ts"),
+        ),
+        message="Asserts on elapsed wall time ({match}). Under CI load the bound fails at random.",
+        why="Real time depends on the machine and its load. A test that passes in 2 s on a laptop fails on a busy runner, and the failure says nothing about the code.",
+        fix="Assert on what the code did: the number of calls, the work done, or a fake clock's reading.",
+        bad="t0 = time.time()\nrun()\nassert time.time() - t0 < 5", good="run(clock=fake)\nassert fake.advanced == 5",
+        example_lang="py",
+        hits=(
+            ("tests/test_speed.py", "import time\ndef test_fast():\n    t0 = time.time()\n    run()\n    assert time.time() - t0 < 5\n"),
+            ("src/a.test.ts", "it('is fast', () => {\n  const t0 = Date.now();\n  run();\n  expect(Date.now() - t0).toBeLessThan(500);\n});\n"),
+        ),
+        clean=(("tests/test_clip.py", "def test_clip():\n    assert clip.duration < 5\n"),),
+    ),
+    Rule(
         id="ci-escape-hatch", title="CI failure ignored", severity="high", category="tests", research="ci-escape-hatch",
         patterns=(P(r"continue-on-error:\s*true|\|\|\s*true\b|--passWithNoTests|--no-verify\b|\bset \+e\b|allow_failure:\s*true|--exit-zero\b|--forceExit\b|\bSKIP_TESTS\b|--ignore-scripts=false|\bexit 0\s*$", where="any"),),
         message="`{match}` lets a failing step pass.",
@@ -646,16 +826,20 @@ RULES: list[Rule] = [
         clean=('db.query("SELECT id FROM users");', 'const s = "select * of them";'),
     ),
     Rule(
-        id="jsonb-hot-read", title="Reads one key out of a JSON column", severity="low", category="perf", research="jsonb-hot-read",
-        patterns=(
-            P(r"->>|#>>|\s->\s*'|\bjsonb_extract_path(?:_text)?\(", where="string", lang="ts,py,c"),
-            P(r"->>|#>>|\bjsonb_extract_path(?:_text)?\(", where="code", lang="sql"),
+        id="jsonb-hot-read", title="Filters on a key in a JSON column", severity="low", category="perf", research="jsonb-hot-read",
+        languages=("ts", "py", "c", "sql"),
+        check=_jsonb_filter,
+        why="A large jsonb value is stored out of line. A WHERE, JOIN, ORDER BY or GROUP BY on one of its keys, or a key read from a whole table, decompresses the whole document of every row, and no plain index helps.",
+        fix="Promote the key to a real column (or a generated column) and index it, or add an expression index on the key.",
+        bad="SELECT id FROM jobs WHERE data->>'status' = 'done'", good="SELECT id FROM jobs WHERE status = 'done'",
+        hits=(
+            'db.query("SELECT id FROM jobs WHERE data->>\'status\' = $1");', ("db/q.sql", "select id\nfrom t\nwhere data->>'k' = 'v';\n"),
+            'db.query("SELECT id FROM jobs ORDER BY data->>\'rank\'");', ("src/app.py", 'prefs = conn.execute("SELECT settings->>\'reminders\' FROM members").fetchall()\n'),
         ),
-        message="Pulls one key out of a JSON column ({match}). On a hot path, Postgres reads (and detoasts) the whole document to get it.",
-        why="A large jsonb value is stored out of line. Reading one key decompresses all of it, so a query that returns a few KB can read gigabytes.",
-        fix="If this runs often, promote the key to a real column (or a generated column) and index it.",
-        bad="SELECT data->>'status' FROM jobs WHERE id = $1", good="SELECT status FROM jobs WHERE id = $1",
-        hits=('db.query("SELECT data->>\'status\' FROM jobs");', ("db/q.sql", "select data->>'k' from t;\n")), clean=('db.query("SELECT status FROM jobs");',),
+        clean=(
+            'db.query("SELECT status FROM jobs");', 'db.query("SELECT data->>\'title\' FROM jobs WHERE id = $1");',
+            ("db/q.sql", "SELECT id, error->>'message' AS message\nFROM jobs\nWHERE id = $1;\n"),
+        ),
     ),
     Rule(
         id="new-url-parse", title="Parses a URL to read one part", severity="low", category="perf", research="new-url-parse",
@@ -746,12 +930,14 @@ RULES: list[Rule] = [
     Rule(
         id="sleep-in-prod", title="Fixed wait in shipped code", severity="medium", category="async", research="sleep-in-test", scope="prod",
         languages=("ts", "py"),
-        patterns=(P(r"\bawait\s+(?:sleep|delay|wait)\(|\btime\.sleep\(|\basyncio\.sleep\(\s*[\d.]+\s*\)|\bnew Promise\(\s*\(?\s*\w+\s*\)?\s*=>\s*setTimeout\(", skip_path=SCRIPT_PATHS),),
+        patterns=(P(r"\bawait\s+(?:sleep|delay|wait)\(|\btime\.sleep\(|\basyncio\.sleep\(\s*[\d.]+\s*\)|\bnew Promise\(\s*\(?\s*\w+\s*\)?\s*=>\s*setTimeout\(", skip_path=SCRIPT_PATHS,
+                      unless=r"(?i)(?:sleep|delay|wait|setTimeout)\([^;]*(?:backoff|attempt|retr|poll|interval|jitter|\*\*|math\.(?:pow|min))"),),
         message="`{match}` waits a fixed time instead of for the thing it needs.",
         why="Sleeps guess at timing. They are too short under load and pure latency the rest of the time, and they hide races instead of fixing them.",
         fix="Wait on the real signal (an event, a poll with a deadline, a queue) or use backoff with a cap.",
         bad="await sleep(2000); // give the job time to finish", good="await job.done({ timeoutMs: 30_000 });",
-        hits=("await sleep(100);", ("src/app.py", "import time\ntime.sleep(2)\n")), clean=("await job.done();",),
+        hits=("await sleep(100);", ("src/app.py", "import time\ntime.sleep(2)\n")),
+        clean=("await job.done();", "await delay(250 * 2 ** attempt);", ("src/app.py", "import time\ntime.sleep(POLL_INTERVAL_S)\n")),
     ),
     Rule(
         id="timeout-zero", title="setTimeout(…, 0) timing hack", severity="low", category="async", research="sleep-in-test", scope="prod",

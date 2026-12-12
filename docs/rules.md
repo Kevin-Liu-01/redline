@@ -1,6 +1,6 @@
 # Rules
 
-redline ships 149 rules. Each one explains itself inline; this page lists them all.
+redline ships 151 rules. Each one explains itself inline; this page lists them all.
 
 ## AI tells
 
@@ -48,7 +48,7 @@ redline ships 149 rules. Each one explains itself inline; this page lists them a
 | `naive-datetime` | Time without a time zone | low | py | Naive datetimes compare wrongly with aware ones and shift when the server's zone or DST changes. |
 | `raise-bare-exception` | Raises plain Exception | low | py | A generic exception forces callers into `except Exception`, which also catches real bugs. |
 | `raise-without-from` | Re-raise loses the cause | low | py | Raising a new exception inside `except` without `from` buries the original error in 'During handling…' noise. |
-| `silent-default` | Fallback hides missing data | low | ts, py | Defaulting to `[]`, `{}` or `''` makes a missing field look like an empty one. The bug surfaces later as wrong output, not as an error. |
+| `silent-default` | Fallback hides missing data | low | ts, py (prod code) | Defaulting to `[]`, `{}` or `''` makes a missing field look like an empty one. The bug surfaces later as wrong output, not as an error. |
 
 ## Type safety
 
@@ -84,6 +84,7 @@ redline ships 149 rules. Each one explains itself inline; this page lists them a
 | `skipped-test` | Skipped test | medium | ts, py (test code) | Skipped tests are deleted tests that still look like coverage. They're how a red suite gets turned green without a fix. |
 | `sleep-in-test` | Fixed sleep in a test | medium | ts, py (test code) | Sleeps make tests slow and flaky at once: they guess how long something takes instead of waiting for it. |
 | `test-retry` | Retries a flaky test | medium | any | Auto-retries turn real races and order bugs into green builds. The flake is still there, now invisible. |
+| `wall-clock-assert` | Asserts on wall time | medium | ts, py (test code) | Real time depends on the machine and its load. A test that passes in 2 s on a laptop fails on a busy runner, and the failure says nothing about the code. |
 | `mock-heavy` | Mock | low | ts, py (test code) | Every mock is a place where the test checks your assumption about the other code instead of the code itself. Heavy mocking is how suites pass while production breaks. |
 | `test-named-for-history` | Test named after a ticket | low | ts, py (test code) | 'fixes bug 1234' tells the next reader nothing when it fails. The name should say what must stay true. |
 | `weak-assertion` | Weak assertion | low | ts, py (test code) | 'It returned something' passes for wrong answers too. These assertions inflate coverage without catching regressions. |
@@ -98,7 +99,7 @@ redline ships 149 rules. Each one explains itself inline; this page lists them a
 | `sequential-awaits` | Awaits that could run together | medium | ts, py | Each await waits for the one before. When the second call doesn't need the first one's result, the latency adds up for nothing. |
 | `spread-accumulator` | Quadratic reduce | medium | ts | `{...acc, [k]: v}` inside reduce rebuilds the whole object each iteration. Fine for 10 items, a stall for 10,000. |
 | `fstring-in-logger` | f-string in a log call | low | py | f-strings run even when the level is off, and they defeat log grouping because every message is unique. |
-| `jsonb-hot-read` | Reads one key out of a JSON column | low | any | A large jsonb value is stored out of line. Reading one key decompresses all of it, so a query that returns a few KB can read gigabytes. |
+| `jsonb-hot-read` | Filters on a key in a JSON column | low | ts, py, c, sql | A large jsonb value is stored out of line. A WHERE, JOIN, ORDER BY or GROUP BY on one of its keys, or a key read from a whole table, decompresses the whole document of every row, and no plain index helps. |
 | `lookup-in-loop` | Array scan inside a loop | low | ts | `.find` or `.includes` inside a loop scans the array once per item: O(n²). Unnoticeable at 50 items, a freeze at 50,000. |
 | `new-url-parse` | Parses a URL to read one part | low | ts | `new URL()` allocates, parses and validates the whole string. On a hot path, repeated parsing adds up, and often the framework already gives you the parsed piece. |
 | `regex-in-function` | Regex built on every call | low | ts, py | Compiling a regex costs far more than running it. Inside a function or loop, that cost repeats on every call. |
@@ -149,6 +150,7 @@ redline ships 149 rules. Each one explains itself inline; this page lists them a
 | `env-read` | Environment read deep in code | low | ts, py (prod code) | Scattered `process.env` reads make behavior depend on hidden globals, fail late on a typo, and can't be checked at startup. |
 | `global-statement` | global | low | py | Hidden global state makes functions order-dependent and tests interfere with each other. |
 | `hasattr-probe` | Probes for a shape | low | py | Feature-probing your own objects means the types don't say what they hold. It usually covers two incompatible versions of a thing. |
+| `import-in-function` | Import inside a function | low | py (prod code) | A project module imported inside a function hides a dependency from the top of the file, and it usually means two modules import each other. The cycle is still there; it now fails only on the path that runs the import. |
 | `junk-drawer-module` | utils / helpers module | low | ts, py | `utils.ts` grows forever because anything can go there. Names by topic (`dates.ts`, `money.py`) keep code findable and cohesive. |
 | `long-file` | Long file grew | low | ts, py, c | Very long files usually hold several modules. Every addition makes the split harder. |
 | `many-params` | Too many parameters | low | ts, py | Long positional parameter lists are easy to call in the wrong order and hard to extend. |

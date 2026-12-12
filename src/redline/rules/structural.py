@@ -10,6 +10,7 @@ import ast
 import re
 
 from .base import FileContext, Finding, Rule, finding_at, word_span
+from .lexical import PY_COMMAND, SCRIPT_PATHS
 from .shapes import (
     call_text,
     control_depth,
@@ -48,19 +49,42 @@ def _grew(ctx: FileContext, first: int, last: int) -> bool:
 # Function size and shape ----------------------------------------------------------------------
 
 
+def _own_lines(span: tuple[int, int], inner: list[tuple[int, int]]) -> int:
+    """Lines of `span` outside the outermost inner spans. A factory that returns ten closures is as long as its
+    own glue code; each closure is measured on its own."""
+    first, last = span
+    n, reach = last - first + 1, first
+    for a, b in sorted(x for x in inner if first < x[0] and x[1] <= last and x != span):
+        if a > reach:
+            n -= b - a + 1
+            reach = b
+    return n
+
+
+def _long_function_message(name: str, n: int, own: int, limit: int) -> str:
+    if own == n:
+        return f"`{name}` is {n} lines long. Past {limit}, a function usually does more than one job."
+    return f"`{name}` is {n} lines long, {own} of them outside its inner functions. Past {limit}, a function usually does more than one job."
+
+
 def _long_function(ctx: FileContext):
     limit = ctx.option("long-function", "max_lines", 60)
     if ctx.lang == "ts":
-        for fn in js_functions(ctx):
-            first, last = fn.lines(ctx)
+        fns = [fn for fn in js_functions(ctx) if fn.braced]
+        spans = [fn.lines(ctx) for fn in fns]
+        for fn, (first, last) in zip(fns, spans):
             n = last - first + 1
-            if fn.braced and n > limit:
-                yield _fn_finding(ctx, "long-function", first, last, fn.name, f"`{fn.name}` is {n} lines long. Past {limit}, a function usually does more than one job.", grown=True)
+            own = _own_lines((first, last), spans) if n > limit else n
+            if own > limit:
+                yield _fn_finding(ctx, "long-function", first, last, fn.name, _long_function_message(fn.name, n, own, limit), grown=True)
     elif (tree := py_tree(ctx)) is not None:
-        for fn in py_functions(tree):
-            n = fn.end_lineno - fn.lineno + 1
-            if n > limit:
-                yield _fn_finding(ctx, "long-function", fn.lineno, fn.end_lineno, fn.name, f"`{fn.name}` is {n} lines long. Past {limit}, a function usually does more than one job.", grown=True)
+        fns = py_functions(tree)
+        spans = [(fn.lineno, fn.end_lineno) for fn in fns]
+        for fn, (first, last) in zip(fns, spans):
+            n = last - first + 1
+            own = _own_lines((first, last), spans) if n > limit else n
+            if own > limit:
+                yield _fn_finding(ctx, "long-function", first, last, fn.name, _long_function_message(fn.name, n, own, limit), grown=True)
 
 
 def _deep_nesting(ctx: FileContext):
@@ -148,6 +172,16 @@ def _param_names(params: str) -> list[str]:
     return names
 
 
+def _js_callback_or_default(code: str, fn) -> bool:
+    """True for `() => f()` that is a default parameter (`{ now = () => Date.now() }`), or that the file passes
+    as a callback (`el.addEventListener("abort", onStop)`). Both drop the caller's arguments on purpose."""
+    after = code[fn.head:]
+    before = code[: fn.head].rstrip()
+    if re.match(r"[\w$]+\s*=(?![=>])", after) and before.endswith(("{", ",", "(")):
+        return True
+    return re.search(rf"[(,]\s*{re.escape(fn.name)}\s*[,)]", code) is not None
+
+
 def _pass_through(ctx: FileContext):
     if ctx.lang == "ts":
         code = ctx.src.code
@@ -159,6 +193,8 @@ def _pass_through(ctx: FileContext):
             args = [a.strip() for a in m.group("args").split(",") if a.strip()]
             params = _param_names(fn.params)
             callee = m.group("callee")
+            if not args and not params and _js_callback_or_default(code, fn):
+                continue
             if args == params and not callee.startswith(("super", "this.props")):
                 first, last = fn.lines(ctx)
                 yield _fn_finding(ctx, "pass-through", first, last, fn.name,
@@ -223,6 +259,21 @@ def _js_catches(ctx: FileContext):
         yield m, body, end
 
 
+_NOT_FOUND = {"FileNotFoundError", "KeyError", "LookupError"}
+_DOCUMENTED_EMPTY = re.compile(r"\b(?:missing|absent|does not exist|doesn't exist|not found|no such|cannot be read|can't be read|empty (?:where|when|if))\b", re.I)
+
+
+def _documented_not_found(handler: ast.ExceptHandler, owner: ast.AST | None) -> bool:
+    """True when the handler catches only a not-found error and its function's docstring says what a missing
+    input reads as."""
+    t = handler.type
+    names = list(t.elts) if isinstance(t, ast.Tuple) else [t]
+    if not names or not all(isinstance(n, ast.Name) and n.id in _NOT_FOUND for n in names):
+        return False
+    doc = ast.get_docstring(owner) if isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)) else None
+    return bool(doc and _DOCUMENTED_EMPTY.search(doc))
+
+
 def _catch_rules(ctx: FileContext):
     """One verdict per catch block, the most specific that applies."""
     if ctx.lang == "ts":
@@ -244,6 +295,11 @@ def _catch_rules(ctx: FileContext):
             elif var is None or not re.search(rf"(?<![\w$]){re.escape(var)}(?![\w$])", body):
                 yield finding_at(ctx, "error-discarded", start, head_end, "Catches an error and never looks at it. Every failure, expected or not, takes this path.", last)
     elif (tree := py_tree(ctx)) is not None:
+        owner: dict[int, ast.AST] = {}
+        for fn in py_functions(tree):  # outer functions come first, so the innermost owner wins
+            for n in ast.walk(fn):
+                if isinstance(n, ast.ExceptHandler):
+                    owner[id(n)] = fn
         for node in ast.walk(tree):
             if not isinstance(node, ast.ExceptHandler):
                 continue
@@ -268,6 +324,8 @@ def _catch_rules(ctx: FileContext):
             elif all(isinstance(s, ast.Expr) and isinstance(s.value, ast.Call) and re.match(r"(print|logging\.|logger\.|log\.|self\.log)", dotted(s.value.func) + ".") for s in body):
                 yield make("log-and-continue", "Logs the error and carries on as if it worked. The caller gets no signal that this failed.")
             elif any(isinstance(s, ast.Return) and (s.value is None or (isinstance(s.value, ast.Constant) and s.value.value in (None, False, 0, "")) or (isinstance(s.value, (ast.List, ast.Dict, ast.Tuple, ast.Set)) and not getattr(s.value, "elts", getattr(s.value, "keys", [1])))) for s in body) and len(body) <= 2:
+                if _documented_not_found(node, owner.get(id(node))):
+                    continue
                 yield make("catch-returns-empty", "Turns the error into an empty value. Callers can't tell 'failed' from 'nothing there'.")
             elif broad and node.type is not None and "noqa" not in ctx.lines[line - 1]:
                 yield make("broad-except", f"`except {dotted(node.type)}` catches every bug in the block, not just the failure you expect.")
@@ -328,7 +386,7 @@ def _sequential_awaits(ctx: FileContext):
                 if prev is not None:
                     p_off, p_lhs = prev
                     names = _identifiers(p_lhs or "") - {"const", "let", "var"}
-                    if not (names & _identifiers(m.group("rhs"))) and off not in seen:
+                    if not (names & _identifiers(m.group("rhs"))) and off not in seen and not _says_sequential(ctx, ctx.src.line_of(p_off), ctx.src.line_of(off + len(s) - 1)):
                         lead = off + (len(s) - len(s.lstrip()))
                         f = finding_at(ctx, "sequential-awaits", lead, lead + len(text.split("\n")[0]),
                                        "This await doesn't use the result of the one before it, so they could run at the same time.")
@@ -347,7 +405,7 @@ def _sequential_awaits(ctx: FileContext):
                 for stmt in body:
                     value = getattr(stmt, "value", None)
                     if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and isinstance(value, ast.Await):
-                        if prev is not None and not (py_targets(prev) & py_names(value)):
+                        if prev is not None and not (py_targets(prev) & py_names(value)) and not _says_sequential(ctx, prev.lineno, stmt.lineno):
                             text = ctx.lines[stmt.lineno - 1]
                             f = Finding("sequential-awaits", stmt.lineno, [(len(text) - len(text.lstrip()), len(text.rstrip()))],
                                         "This await doesn't use the result of the one before it, so they could run at the same time.")
@@ -358,6 +416,34 @@ def _sequential_awaits(ctx: FileContext):
 
 
 _RETRY = re.compile(r"attempt|retr|tries|backoff", re.I)
+_PACING = re.compile(r"\b(?:sleep|delay|wait|setTimeout)\(")
+_PY_SLEEP = re.compile(r"(?:^|\.)(?:sleep|delay|wait)$")
+_SEQUENTIAL_NOTE = re.compile(r"one at a time|one by one|sequential|serially|in series|in order|not in parallel", re.I)
+
+
+def _says_sequential(ctx: FileContext, first: int, last: int) -> bool:
+    """True when a comment from the line above `first` through `last` says the work runs one at a time on purpose."""
+    comments = ctx.src.lines("comment")
+    return any(_SEQUENTIAL_NOTE.search(comments[i]) for i in range(max(0, first - 2), min(last, len(comments))))
+
+
+def _js_loop_waits_on_purpose(body: str) -> bool:
+    """A retry loop (a catch, and a return or break on success) or a poll (an inner `while` that sleeps) is not
+    an N+1. A loop over items that only pauses after a failure still is."""
+    retry = re.search(r"\bcatch\b", body) is not None and re.search(r"\b(?:return|break)\b", body) is not None
+    poll = re.search(r"\bwhile\s*\(", body) is not None and _PACING.search(body) is not None
+    return retry or poll
+
+
+def _py_sleeps(node: ast.AST) -> bool:
+    return any(isinstance(n, ast.Call) and _PY_SLEEP.search(dotted(n.func)) for n in ast.walk(node))
+
+
+def _py_loop_waits_on_purpose(loop: ast.AST) -> bool:
+    nodes = list(ast.walk(loop))
+    retry = any(isinstance(n, ast.Try) for n in nodes) and any(isinstance(n, (ast.Return, ast.Break)) for n in nodes)
+    poll = any(isinstance(n, ast.While) and _py_sleeps(n) for n in nodes)
+    return retry or poll
 
 
 def _await_in_loop(ctx: FileContext):
@@ -369,7 +455,7 @@ def _await_in_loop(ctx: FileContext):
             if not header.startswith("for") or re.match(r"for\s+await\b", header) or _RETRY.search(ctx.text[head:b_start]):
                 continue
             m = re.search(r"\bawait\s+(?!new\b)([\w$.]+)", code[b_start:b_end])
-            if not m:
+            if not m or _js_loop_waits_on_purpose(code[b_start:b_end]) or _says_sequential(ctx, ctx.src.line_of(head), ctx.src.line_of(b_end - 1)):
                 continue
             off = b_start + m.start()
             callee = m.group(1)
@@ -380,6 +466,8 @@ def _await_in_loop(ctx: FileContext):
     elif (tree := py_tree(ctx)) is not None:
         for loop in py_loops(tree):
             if not isinstance(loop, ast.For) or _RETRY.search(ast.unparse(loop.target) + ast.unparse(loop.iter)):
+                continue
+            if _py_loop_waits_on_purpose(loop) or _says_sequential(ctx, loop.lineno, loop.end_lineno):
                 continue
             for node in ast.walk(loop):
                 hit = None
@@ -650,20 +738,65 @@ def _mutable_default(ctx: FileContext):
                               f"A mutable default in `{fn.name}`. It's created once and shared by every call, so one call's changes leak into the next.")
 
 
+_STATUS_CONTEXT = re.compile(r"\bstatus(?:Code)?\b|\bcode\b|\.close\(|\bwriteHead\(|\bsendStatus\(|\bResponse\(", re.I)
+
+
+# HTTP statuses, the WebSocket close codes RFC 6455 defines, and the range it leaves to applications.
+_PROTOCOL_CODES = (range(100, 600), range(1000, 1016), range(4000, 5000))
+_YEAR = re.compile(r"(19|20)\d\d$")
+
+
+def _is_protocol_code(value: str) -> bool:
+    n = int(value.replace("_", ""))
+    return any(n in r for r in _PROTOCOL_CODES)
+
+
+_COMMON_NUMBERS = {"100", "1000", "1024", "200", "201", "204", "301", "302", "304", "400", "401", "403", "404", "409", "422", "429", "500", "502", "503", "504", "255", "360", "365", "000"}
+_CONST_LINE = re.compile(r"^\s*(?:export\s+)?(?:(?:const|final|static|let|var|readonly|private|public)\s+)*_?[A-Z][A-Z0-9_]*\s*(?::\s*[\w<>\[\], |]+)?\s*=")
+_DIRECTIVE_LINE = re.compile(r"^\s*(?:@|import|from|#)")
+_SETTING_LINE = re.compile(r"^\s*[\w$\"']+\s*[:=]\s*-?[\d_.]+\s*,?\s*(?://.*)?$")
+_NUMBER = re.compile(r"(?<![\w.$#])\d{3,}(?:_\d{3})*(?![\w.])")
+
+
 def _magic_number(ctx: FileContext):
     # A stylesheet value already sits on a named property (`font-weight: 560`), so it isn't unnamed.
     if ctx.lang not in ("ts", "py", "c") or ctx.is_test or ctx.path.endswith((".css", ".scss")):
         return
-    common = {"100", "1000", "1024", "200", "201", "204", "301", "302", "304", "400", "401", "403", "404", "409", "422", "429", "500", "502", "503", "504", "255", "360", "365", "000"}
-    const_line = re.compile(r"^\s*(?:export\s+)?(?:(?:const|final|static|let|var|readonly|private|public)\s+)*[A-Z][A-Z0-9_]*\s*(?::\s*[\w<>\[\], |]+)?\s*=")
-    num = re.compile(r"(?<![\w.$#])\d{3,}(?:_\d{3})*(?![\w.])")
     for idx, line in enumerate(ctx.src.lines("code")):
-        if not line.strip() or const_line.match(line) or re.match(r"^\s*(?:@|import|from|#)", line) or re.match(r"^\s*[\w$\"']+\s*[:=]\s*-?[\d_.]+\s*,?\s*(?://.*)?$", line):
+        if not line.strip() or _CONST_LINE.match(line) or _DIRECTIVE_LINE.match(line) or _SETTING_LINE.match(line):
             continue
-        spans = [(m.start(), m.end()) for m in num.finditer(line) if m.group(0).replace("_", "") not in common and not re.match(r"(19|20)\d\d$", m.group(0))]
+        status_line = _STATUS_CONTEXT.search(line) is not None
+        spans = [(m.start(), m.end()) for m in _NUMBER.finditer(line)
+                 if m.group(0).replace("_", "") not in _COMMON_NUMBERS and not _YEAR.match(m.group(0)) and not (status_line and _is_protocol_code(m.group(0)))]
         if spans:
             value = line[spans[0][0]:spans[0][1]]
             yield Finding("magic-number", idx + 1, spans, f"`{value}` is a bare number. Name it, with its unit, so the next reader knows what it means.")
+
+
+def _first_party(ctx: FileContext, node: ast.ImportFrom | ast.Import) -> str | None:
+    """The module a function-level import reads, when it is part of this project: a relative import, or one
+    whose top package is a folder on this file's path."""
+    folders = set(ctx.path.split("/")[:-1])
+    if isinstance(node, ast.ImportFrom):
+        if node.level:
+            return "." * node.level + (node.module or "")
+        mods = [node.module or ""]
+    else:
+        mods = [a.name for a in node.names]
+    return next((m for m in mods if m.split(".")[0] in folders), None)
+
+
+def _import_in_function(ctx: FileContext):
+    """A command module imports its subcommands' code lazily to start fast, so it is skipped."""
+    tree = py_tree(ctx)
+    if tree is None or re.search(SCRIPT_PATHS, ctx.path) or PY_COMMAND.search(ctx.text):
+        return
+    for fn in py_functions(tree):
+        for node in ast.walk(fn):
+            if isinstance(node, (ast.Import, ast.ImportFrom)) and (mod := _first_party(ctx, node)):
+                text = ctx.lines[node.lineno - 1]
+                yield Finding("import-in-function", node.lineno, [(len(text) - len(text.lstrip()), len(text.rstrip()))],
+                              f"Imports `{mod}` inside `{fn.name}`. A project import inside a function usually works around an import cycle.")
 
 
 # React ----------------------------------------------------------------------------------------
@@ -703,7 +836,11 @@ RULES: list[Rule] = [
         fix="Split along the jobs it does. Each piece gets a name that says what it returns.",
         bad="function checkout(cart) {\n  // 140 lines: validate, price, tax, charge, email\n}", good="function checkout(cart) {\n  const order = price(validate(cart));\n  return charge(order).then(sendReceipt);\n}",
         hits=("function big() {\n" + "  step();\n" * 70 + "}\n", ("src/app.py", "def big():\n" + "    step()\n" * 70)),
-        clean=("function small() {\n  step();\n}\n",),
+        clean=(
+            "function small() {\n  step();\n}\n",
+            "export function createStore(deps) {\n" + "".join(f"  function op{i}() {{\n" + "    step();\n" * 20 + "  }\n" for i in range(5)) + "  return { op0, op1, op2, op3, op4 };\n}\n",
+            ("src/app.py", "def make(deps):\n" + "".join(f"    def op{i}():\n" + "        step()\n" * 20 for i in range(5)) + "    return op0\n"),
+        ),
     ),
     Rule(
         id="deep-nesting", title="Deep nesting", severity="medium", category="design", research="deep-nesting", languages=("ts", "py"),
@@ -739,7 +876,11 @@ RULES: list[Rule] = [
         fix="Delete it and call the inner function. Keep a wrapper only when it adds a real decision or hides a detail.",
         bad="export function getUser(id) {\n  return db.getUser(id);\n}", good="// callers use db.getUser(id) directly",
         hits=("export function getUser(id) {\n  return db.getUser(id);\n}\n", "const load = (a, b) => fetchAll(a, b);\n", ("src/app.py", "def get_user(uid):\n    return db.get_user(uid)\n")),
-        clean=("export function getUser(id) {\n  return db.getUser(id, { cache: true });\n}\n", ("src/app.py", "def get_user(uid):\n    return db.get_user(str(uid))\n")),
+        clean=(
+            "export function getUser(id) {\n  return db.getUser(id, { cache: true });\n}\n", ("src/app.py", "def get_user(uid):\n    return db.get_user(str(uid))\n"),
+            "function wait(signal) {\n  const onStop = () => resolveDone();\n  signal.addEventListener('abort', onStop);\n}\n",
+            "export function makeClock({ now = () => Date.now() } = {}) {\n  return { at: now };\n}\n",
+        ),
     ),
     Rule(
         id="empty-catch", title="Empty catch", severity="high", category="errors", research="swallowed-error", languages=("ts", "py"),
@@ -765,8 +906,14 @@ RULES: list[Rule] = [
         why="Returning `null` or `[]` from a catch makes 'it failed' look like 'there was nothing'. The UI shows an empty list instead of an error.",
         fix="Let it throw, or return an explicit error result the caller must handle.",
         bad="try {\n  return await listOrders();\n} catch {\n  return [];\n}", good="return await listOrders();",
-        hits=("try {\n  return go();\n} catch (e) {\n  return [];\n}\n", ("src/app.py", "try:\n    return go()\nexcept KeyError:\n    return None\n")),
-        clean=("try {\n  return go();\n} catch (e) {\n  throw e;\n}\n",),
+        hits=(
+            "try {\n  return go();\n} catch (e) {\n  return [];\n}\n", ("src/app.py", "try:\n    return go()\nexcept KeyError:\n    return None\n"),
+            ("src/app.py", 'def rows(path):\n    """A missing file reads as no rows."""\n    try:\n        return load(path)\n    except OSError:\n        return []\n'),
+        ),
+        clean=(
+            "try {\n  return go();\n} catch (e) {\n  throw e;\n}\n",
+            ("src/app.py", 'def rows(path):\n    """The rows of the file; a missing file reads as no rows."""\n    try:\n        return load(path)\n    except FileNotFoundError:\n        return []\n'),
+        ),
     ),
     Rule(
         id="error-discarded", title="Error caught and ignored", severity="low", category="errors", research="swallowed-error", languages=("ts",),
@@ -809,7 +956,8 @@ RULES: list[Rule] = [
         hits=("async function f(id) {\n  const user = await getUser(id);\n  const orders = await getOrders(id);\n  return [user, orders];\n}\n",
               ("src/app.py", "async def f(i):\n    a = await get_a(i)\n    b = await get_b(i)\n    return a, b\n")),
         clean=("async function f(id) {\n  const user = await getUser(id);\n  const orders = await getOrders(user.id);\n  return orders;\n}\n",
-               "async function f() {\n  await stepOne();\n  await stepTwo();\n}\n"),
+               "async function f() {\n  await stepOne();\n  await stepTwo();\n}\n",
+               "async function sweep(id) {\n  // sequential on purpose: the second read sees the first write\n  const a = await db.clearRoots(id);\n  const b = await db.clearFolders(id);\n  return [a, b];\n}\n"),
     ),
     Rule(
         id="await-in-loop", title="Await inside a loop (N+1)", severity="medium", category="perf", research="n-plus-one", languages=("ts", "py"),
@@ -819,7 +967,10 @@ RULES: list[Rule] = [
         bad="for (const id of ids) {\n  users.push(await db.user.find(id));\n}", good="const users = await db.user.findMany({ where: { id: { in: ids } } });",
         hits=("async function f(ids) {\n  for (const id of ids) {\n    await db.get(id);\n  }\n}\n", ("src/app.py", "async def f(ids):\n    for i in ids:\n        await db.get(i)\n")),
         clean=("async function f(ids) {\n  await db.getMany(ids);\n}\n", "async function f(s) {\n  for await (const c of s) {\n    use(c);\n  }\n}\n",
-               "async function f() {\n  for (let attempt = 0; attempt < 3; attempt++) {\n    await fetchIt();\n  }\n}\n"),
+               "async function f() {\n  for (let attempt = 0; attempt < 3; attempt++) {\n    await fetchIt();\n  }\n}\n",
+               "async function send(msg) {\n  for (let i = 0; i < 5; i++) {\n    try {\n      return await post(msg);\n    } catch {\n      await delay(250 * 2 ** i);\n    }\n  }\n}\n",
+               "async function sweep(rows) {\n  // one at a time, to bound the load on the database\n  for (const row of rows) {\n    await db.clear(row.id);\n  }\n}\n",
+               ("src/app.py", "async def drain(jobs):\n    for job in jobs:\n        while not await job.done():\n            await asyncio.sleep(POLL_S)\n")),
     ),
     Rule(
         id="regex-in-function", title="Regex built on every call", severity="low", category="perf", research="regex-in-function", languages=("ts", "py"),
@@ -921,7 +1072,19 @@ RULES: list[Rule] = [
         why="`86400000` or `3500` means nothing at the call site. When it changes, someone has to find every copy.",
         fix="Name it with its unit: `const DAY_MS = 86_400_000`.",
         bad="setTimeout(retry, 3500);", good="const RETRY_DELAY_MS = 3_500;\nsetTimeout(retry, RETRY_DELAY_MS);",
-        hits=("setTimeout(retry, 3500);",), clean=("const RETRY_MS = 3500;\nsetTimeout(retry, RETRY_MS);", "res.status(404);", "const o = {\n  compactionThreshold: 200_000,\n};", ("src/a.css", ".t { font-weight: 560; z-index: 1200; }\n")),
+        hits=("setTimeout(retry, 3500);", "if (size > 8192) return res.status(400).end();"),
+        clean=("const RETRY_MS = 3500;\nsetTimeout(retry, RETRY_MS);", "res.status(404);", "if (req.method !== 'POST') return res.status(405).end();",
+               "return new Response(null, { status: 413 });", "ws.close(1001, 'going away');", ("src/app.py", "_RANGES = (range(100, 600), range(4000, 5000))\n"), "const o = {\n  compactionThreshold: 200_000,\n};", ("src/a.css", ".t { font-weight: 560; z-index: 1200; }\n")),
+    ),
+    Rule(
+        id="import-in-function", title="Import inside a function", severity="low", category="design", research="unjustified-lazy-import", languages=("py",), scope="prod",
+        check=_import_in_function, example_lang="py",
+        why="A project module imported inside a function hides a dependency from the top of the file, and it usually means two modules import each other. The cycle is still there; it now fails only on the path that runs the import.",
+        fix="Move the shared code into a module both can import at the top, or pass the dependency in.",
+        bad="def run():\n    from pkg.loop import step\n    return step()", good="from pkg.steps import step\n\ndef run():\n    return step()",
+        hits=(("src/pkg/steps.py", "def run():\n    from pkg.loop import step\n    return step()\n"), ("src/pkg/steps.py", "def run():\n    from .loop import step\n    return step()\n")),
+        clean=(("src/pkg/steps.py", "def run():\n    import torch\n    return torch.zeros(1)\n"), ("src/pkg/steps.py", "from pkg.loop import step\n\ndef run():\n    return step()\n"),
+               ("src/pkg/main.py", "import argparse\n\ndef run():\n    from pkg.loop import step\n    return step()\n")),
     ),
     Rule(
         id="effect-no-deps", title="useEffect without dependencies", severity="medium", category="react", research="react-effects", languages=("ts",),
