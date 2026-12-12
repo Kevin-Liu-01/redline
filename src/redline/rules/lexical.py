@@ -76,6 +76,29 @@ _SUPPRESS_WITH_REASON = (
 )
 
 
+# versioned-name ------------------------------------------------------------------------------
+_VERSIONED_MESSAGE = "`{match}` names a version, not a meaning. The old one is still around, or soon nobody will know which is which."
+_SUFFIXED = re.compile(r"(?<![\w$])([a-z][\w$]*?)(New|_new|Old|_old|Final|_final)(?![\w$])")
+_IDENTIFIER = re.compile(r"(?<![\w$])[A-Za-z_$][\w$]*")
+# A verb or keyword before the suffix makes the suffix its object (`isNew`, `onFinal`), not a version.
+_OPPOSITE = {"New": "Old", "Old": "New", "_new": "_old", "_old": "_new"}
+_NOT_A_TWIN = {"is", "has", "was", "add", "create", "make", "show", "render", "open", "on", "handle", "set", "get", "use", "emit", "if", "in", "not", "and", "or"}
+
+
+def _versioned_twin(ctx: FileContext):
+    """`parseDataNew` beside `parseData`. New, Old and Final are also plain words (a speech-to-text final, the
+    new speakers, nothing new), so the suffix counts as a version only when the unsuffixed name is in the file.
+    A name whose opposite is also there (`readOld` and `readNew`) names the two sides of a change, not versions."""
+    code = ctx.src.lines("code")
+    names = set(_IDENTIFIER.findall(ctx.src.code)) - _NOT_A_TWIN
+    for idx, line in enumerate(code):
+        for m in _SUFFIXED.finditer(line):
+            opposite = _OPPOSITE.get(m.group(2))
+            if m.group(1) in names and not (opposite and m.group(1) + opposite in names):
+                raw = ctx.lines[idx] if idx < len(ctx.lines) else line
+                yield Finding("versioned-name", idx + 1, [(m.start(), m.end())], _VERSIONED_MESSAGE.replace("{match}", raw[m.start():m.end()]))
+
+
 # silent-default ------------------------------------------------------------------------------
 _TS_FALLBACK = re.compile(r"\?\?\s*(?:\[\s*\]|\{\s*\}|\"\"|''|``)(?![\w.])")
 _PY_FALLBACK = re.compile(r"\.get\([^()]*,\s*(?:\"\"|''|\[\s*\]|\{\s*\})\s*\)")
@@ -321,14 +344,24 @@ RULES: list[Rule] = [
         languages=("ts", "py", "c"),
         patterns=(
             P(r"\b(?:enhanced|improved|better|robust|smart|advanced|optimized)(?:[A-Z][a-z]\w*|_[a-z]\w*)"),
-            P(r"\b[a-z][\w$]*?(?:V[2-9]|_v[2-9]|New|_new|Old|_old|Final|_final|Improved|_improved|Enhanced|_enhanced)\b", unless=r"\b(?:is|has|was|add|create|make|show|render|open|on|handle|set|get|use)(?:New|Old)\b"),
+            P(r"\b[a-z][\w$]*?(?:V[2-9]|_v[2-9]|Improved|_improved|Enhanced|_enhanced)\b"),
         ),
-        message="`{match}` names a version, not a meaning. The old one is still around, or soon nobody will know which is which.",
+        check=_versioned_twin,
+        message=_VERSIONED_MESSAGE,
         why="`parseV2`, `fetchDataNew`, `enhancedSearch` mean a second copy was added beside the first instead of replacing it. Names should say what a thing does.",
         fix="Replace the old version, delete it, and give the survivor the plain name.",
         bad="export function fetchUserV2(id) { ... }", good="export function fetchUser(id) { ... }",
-        hits=("function parseDataNew(x) {}", "const enhancedSearch = 1;", ("src/app.py", "def load_final(x):\n    return x\n")),
-        clean=("const newValue = 1;", "function isNew(x) {}", "const parse = 1;", "awsCopy(a, b);", "const s = n.toFixed(2);", "expect(newSoftLockups(a)).toBeNull();"),
+        hits=(
+            "function parseData(x) {}\nfunction parseDataNew(x) {}", "const enhancedSearch = 1;", "export function fetchUserV2(id) {}",
+            ("src/app.py", "def load(x):\n    return x\n\ndef load_final(x):\n    return x\n"), "const cfg = configOld ?? config;",
+        ),
+        clean=(
+            "const newValue = 1;", "function isNew(x) {}", "const parse = 1;", "awsCopy(a, b);", "const s = n.toFixed(2);", "expect(newSoftLockups(a)).toBeNull();",
+            "stt.onFinal((text) => show(text));", ("src/stt.test.ts", "const onFinal = vi.fn();"), "function emitFinal(words: Word[]) {}",
+            "voice.onFinal = (t) => lines.push(t);", "function nameNew(speakers: Speaker[]) {}", "const nothingNew = seen.size === before;\nif (nothingNew) return;",
+            ("src/app.py", "def load_final(x):\n    return x\n"), ("src/app.py", "def is_new(x):\n    return x is None\n"),
+            "const side = (f) => read(f);\nconst readOld = (f) => read(f.old);\nconst readNew = (f) => read(f.path);",
+        ),
     ),
     Rule(
         id="filler-comment", title="Filler comment", severity="low", category="slop", research="restating-comment",
