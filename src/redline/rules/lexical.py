@@ -99,6 +99,36 @@ def _versioned_twin(ctx: FileContext):
                 yield Finding("versioned-name", idx + 1, [(m.start(), m.end())], _VERSIONED_MESSAGE.replace("{match}", raw[m.start():m.end()]))
 
 
+# test-retry ----------------------------------------------------------------------------------
+_TEST_RUNNER_PATHS = (
+    r"(^|/)(?:playwright|vitest|jest|cypress|karma|wdio)\.config\.[cm]?[jt]s$|(^|/)\.mocharc|(^|/)(?:pytest|tox)\.ini$|(^|/)setup\.cfg$"
+    r"|(^|/)(?:__tests__|tests?|spec|e2e)/|\.(?:test|spec|e2e)\.[cm]?[jt]sx?$|(^|/)(?:conftest|test_[^/]*)\.py$"
+)
+
+
+_WEAK_HASH = re.compile(r"createHash\(\s*[\"'](?:md5|sha1)[\"']\s*\)|\bhashlib\.(?:md5|sha1)\(")
+_SECRET_WORD = re.compile(r"password|passwd|secret|token|sign|hmac|auth|salt|nonce|otp|credential|api_?key", re.I)
+# Fields that carry an MD5 by protocol: SQS's MD5OfMessageBody, the Content-MD5 header, an ETag.
+_PROTOCOL_CHECKSUM = re.compile(r"MD5OfMessage|Content-?MD5|\betag\b", re.I)
+_HASH_WINDOW = 2
+_HASH_AS_ID_RX = re.compile(_HASH_AS_ID)
+
+
+def _weak_hash(ctx: FileContext):
+    """MD5 or SHA-1 where a security use is possible. A digest used as a name (`_HASH_AS_ID`), or a checksum a
+    protocol asks for within two lines, is skipped; a secret word on the line keeps the flag."""
+    if ctx.lang not in ("ts", "py"):
+        return
+    for idx, raw in enumerate(ctx.lines):
+        m = _WEAK_HASH.search(raw)
+        if not m or _HASH_AS_ID_RX.search(raw):
+            continue
+        near = "\n".join(ctx.lines[max(0, idx - _HASH_WINDOW): idx + _HASH_WINDOW + 1])
+        if _PROTOCOL_CHECKSUM.search(near) and not _SECRET_WORD.search(raw):
+            continue
+        yield Finding("weak-hash", idx + 1, [(m.start(), m.end())], f"`{m.group(0).rstrip('(')}` is broken for security use.")
+
+
 # silent-default ------------------------------------------------------------------------------
 _TS_FALLBACK = re.compile(r"\?\?\s*(?:\[\s*\]|\{\s*\}|\"\"|''|``)(?![\w.])")
 _PY_FALLBACK = re.compile(r"\.get\([^()]*,\s*(?:\"\"|''|\[\s*\]|\{\s*\})\s*\)")
@@ -321,13 +351,16 @@ RULES: list[Rule] = [
     ),
     Rule(
         id="assistant-voice", title="Chat voice in a comment", severity="medium", category="slop", research="assistant-voice",
-        patterns=(P(r"\b(?:I've|I have (?:added|updated|changed|made|fixed)|let me|let's|here's|here is the|feel free|as requested|as you (?:asked|requested)|hope this helps|you can now|we can now|note that this)\b", where="comment", flags=I),),
+        patterns=(
+            P(r"\b(?:I've|I have (?:added|updated|changed|made|fixed)|let me|let's|feel free|as requested|as you (?:asked|requested)|hope this helps|you can now|we can now|note that this)\b", where="comment", flags=I),
+            P(r"(?<!\w )(?<!\w, )\b(?:here's|here is the)\b", where="comment", flags=I),
+        ),
         message="This comment talks to the reader like a chat reply ({match}).",
         why="Comments addressed to the person who asked for the change ('I've added', 'feel free to') are pasted from an assistant's answer. They say nothing about the code.",
         fix="Delete it, or state the fact the next reader needs.",
         bad="// I've added a retry here so it works now", good="// Retry once: the upstream drops idle connections.",
         hits=("// I've added a retry here", ("src/app.py", "# Here's the updated parser\n"), "// Feel free to tweak this"),
-        clean=("// Retry once: the upstream drops idle connections.", 'const msg = "let me in";'),
+        clean=("// Retry once: the upstream drops idle connections.", 'const msg = "let me in";', "// every key event dispatched here is the user's\nhandle(e);"),
     ),
     Rule(
         id="hype-words", title="Marketing words", severity="low", category="slop", research="hype-words",
@@ -567,12 +600,13 @@ RULES: list[Rule] = [
     Rule(
         id="exit-in-library", title="Exits the process", severity="low", category="errors", research="exit-in-library", scope="prod",
         languages=("ts", "py"),
-        patterns=(P(r"\bprocess\.exit\(|\bsys\.exit\(|\bos\._exit\(", skip_path=SCRIPT_PATHS, unless=r"sys\.exit\(\s*main\("),),
+        patterns=(P(r"\bprocess\.exit\(|\bsys\.exit\(|\bos\._exit\(", skip_path=SCRIPT_PATHS + r"|(^|/)(?:run|main|server|start)\.(?:[cm]?[jt]s|py)$", unless=r"sys\.exit\(\s*main\("),),
         message="`{match}` kills the whole process from library code.",
         why="Exiting deep in a call stack skips cleanup, loses buffered logs and makes the code impossible to reuse or test.",
         fix="Throw an error and let the entry point decide the exit code.",
         bad="if (!cfg) process.exit(1);", good='if (!cfg) throw new Error("missing config");',
-        hits=("process.exit(1);",), clean=(("src/cli.ts", "process.exit(1);"), ("src/app.py", "sys.exit(main(sys.argv[1:]))\n")),
+        hits=("process.exit(1);",),
+        clean=(("src/cli.ts", "process.exit(1);"), ("src/app.py", "sys.exit(main(sys.argv[1:]))\n"), ("src/run.ts", "process.on('SIGTERM', () => {\n  server.close(() => process.exit(0));\n});")),
     ),
     Rule(
         id="defensive-chaining", title="Optional chaining everywhere", severity="low", category="types", research="defensive-code",
@@ -796,12 +830,22 @@ RULES: list[Rule] = [
     ),
     Rule(
         id="test-retry", title="Retries a flaky test", severity="medium", category="tests", research="test-retry",
-        patterns=(P(r"\bretries\s*[:=]\s*[1-9]|\bjest\.retryTimes\(|@pytest\.mark\.flaky|--reruns\b|\bthis\.retries\(|\bretry\s*:\s*[1-9]", where="any"),),
+        patterns=(
+            P(r"\bjest\.retryTimes\(|@pytest\.mark\.flaky|--reruns\b|\btest\.retry\(", where="any"),
+            P(r"\bretries\s*[:=]\s*[1-9]|\bthis\.retries\(|\bretry\s*:\s*[1-9]", where="any", path=_TEST_RUNNER_PATHS),
+        ),
         message="Retries hide flakiness ({match}). A test that passes on the second try is still broken.",
         why="Auto-retries turn real races and order bugs into green builds. The flake is still there, now invisible.",
         fix="Find why it flakes and fix that. Quarantine with an owner if you must, never blanket retries.",
         bad="export default { retries: 2 };", good="export default { retries: 0 };",
-        hits=(("playwright.config.ts", "export default { retries: 2 };"),), clean=(("playwright.config.ts", "export default { retries: 0 };"),),
+        hits=(
+            ("playwright.config.ts", "export default { retries: 2 };"), ("vitest.config.ts", "export default { test: { retry: 2 } };"),
+            ("src/socket.test.ts", "describe('socket', function () {\n  this.retries(2);\n});"),
+        ),
+        clean=(
+            ("playwright.config.ts", "export default { retries: 0 };"), "if (this.retries(opened, hosted)) return;",
+            "const policy = { retries: 3, backoffMs: 500 };",
+        ),
     ),
     Rule(
         id="wall-clock-assert", title="Asserts on wall time", severity="medium", category="tests", research="wall-clock-test", scope="test",
@@ -887,12 +931,14 @@ RULES: list[Rule] = [
     Rule(
         id="json-clone", title="Deep copy through JSON", severity="medium", category="perf", research="json-clone",
         languages=("ts", "py"),
-        patterns=(P(r"\bJSON\.parse\(\s*JSON\.stringify\(|\bjson\.loads\(\s*json\.dumps\("),),
+        patterns=(P(r"\bJSON\.parse\(\s*JSON\.stringify\(|\bjson\.loads\(\s*json\.dumps\(",
+                      unless=r"(?:JSON\.parse\(\s*JSON\.stringify|json\.loads\(\s*json\.dumps)\((?:[^()]|\([^()]*\))*\)\s*,"),),
         message="`{match}` copies by serialising to a string and back. It's slow and drops Dates, Maps, undefined and NaN.",
         why="The JSON round-trip is a slow, lossy deep copy that silently changes types.",
         fix="`structuredClone(x)` in JavaScript, `copy.deepcopy(x)` in Python, or don't copy at all.",
         bad="const copy = JSON.parse(JSON.stringify(state));", good="const copy = structuredClone(state);",
-        hits=("const c = JSON.parse(JSON.stringify(s));",), clean=("const c = structuredClone(s);",),
+        hits=("const c = JSON.parse(JSON.stringify(s));",),
+        clean=("const c = structuredClone(s);", "const v = JSON.parse(JSON.stringify(value), revive);", ("src/app.py", "v = json.loads(json.dumps(x), object_hook=Row)\n")),
     ),
     Rule(
         id="spread-accumulator", title="Quadratic reduce", severity="medium", category="perf", research="spread-accumulator",
@@ -1067,7 +1113,7 @@ RULES: list[Rule] = [
     Rule(
         id="weak-hash", title="Weak hash", severity="low", category="security", research="weak-crypto",
         languages=("ts", "py"),
-        patterns=(P(r"createHash\(\s*[\"'](?:md5|sha1)[\"']\s*\)|\bhashlib\.(?:md5|sha1)\(", where="any", unless=_HASH_AS_ID),),
+        check=_weak_hash,
         message="`{match}` is broken for security use.",
         why="MD5 and SHA-1 have practical collisions. Fine for cache keys, wrong for passwords, signatures or integrity checks.",
         fix="SHA-256 for integrity, a password hash (argon2, bcrypt, scrypt) for passwords. Mark non-security uses explicitly.",
@@ -1076,6 +1122,7 @@ RULES: list[Rule] = [
             "crypto.createHash('md5');", ("src/app.py", "hashlib.md5(b)\n"),
             "const key = createHash('sha1').update(password).digest('hex');",
             ("src/app.py", "sig = hashlib.sha1(secret + json.dumps(body).encode()).hexdigest()\n"),
+            "const etag = createHash('md5').update(body).digest('hex');\nconst sig = createHash('md5').update(secret + body).digest('hex');",
         ),
         clean=(
             "crypto.createHash('sha256');",
@@ -1084,6 +1131,8 @@ RULES: list[Rule] = [
             "await report(store, createHash('sha1').update(JSON.stringify(bug)).digest('hex'), bug);",
             "const cacheKey = createHash('md5').update(url).digest('hex');",
             ("src/app.py", "short = hashlib.sha1(path.encode()).hexdigest()[:12]\n"),
+            "const md5 = createHash('md5').update(body).digest('hex');\nif (md5 !== msg.MD5OfMessageBody) throw new Error('corrupt message');",
+            "headers['Content-MD5'] = createHash('md5').update(body).digest('base64');",
         ),
     ),
     Rule(
@@ -1176,14 +1225,15 @@ RULES: list[Rule] = [
         id="boolean-args", title="Boolean arguments", severity="low", category="design", research="boolean-args",
         languages=("ts", "py"),
         patterns=(
-            P(r"[\w$]\((?:[^()]*,\s*)?(?:true|false)\s*,\s*(?:true|false)\b", lang="ts"),
-            P(r"\w\((?:[^()]*,\s*)?(?<!=)(?:True|False)\s*,\s*(?<!=)(?:True|False)\b", lang="py"),
+            P(r"[\w$]\((?:(?:[^()\[\]{}]|\[[^\[\](){}]*\]|\{[^{}()]*\})*,\s*)?(?:true|false)\s*,\s*(?:true|false)\b", lang="ts"),
+            P(r"\w\((?:(?:[^()\[\]{}]|\[[^\[\](){}]*\]|\{[^{}()]*\})*,\s*)?(?<!=)(?:True|False)\s*,\s*(?<!=)(?:True|False)\b", lang="py"),
         ),
         message="Bare booleans in a call ({match}). At the call site nobody can tell what they mean.",
         why="`render(user, true, false)` hides intent and makes swapping two flags a silent bug.",
         fix="Pass an options object or keyword arguments, or split into two functions.",
         bad="render(user, true, false);", good="render(user, { compact: true, editable: false });",
-        hits=("render(u, true, false);", ("src/app.py", "draw(x, True, False)\n")), clean=("render(u, { compact: true });",),
+        hits=("render(u, true, false);", ("src/app.py", "draw(x, True, False)\n"), "render(u, [a, b], true, false);"),
+        clean=("render(u, { compact: true });", "expect(seen).toEqual([true, false, true]);", ("src/app.py", "assert flags(x) == [True, False]\n")),
     ),
     Rule(
         id="junk-drawer-module", title="utils / helpers module", severity="low", category="design", research="junk-drawer-module",

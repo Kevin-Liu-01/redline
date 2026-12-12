@@ -133,12 +133,24 @@ RULES: list[Rule] = [
     ),
     Rule(
         id="test-named-for-history", title="Test named after a ticket", severity="low", category="tests", research="test-named-for-history", scope="test", languages=("ts", "py"),
-        patterns=(P(r"\b(?:it|test|describe)\(\s*[\"'`][^\"'`]*\b(?:round\s*\d+|review\s+fix(?:es)?|(?:issue|bug|ticket|pr)\s*#?\d+|[A-Z]{2,}-\d+)\b|\bdef\s+test_\w*(?:round_?\d+|review_fix|(?:issue|bug|ticket|pr)_?\d+)", where="any", flags=I),),
+        patterns=(
+            P(r"\b(?:it|test|describe)\(\s*[\"'`][^\"'`]*\b(?:round\s*\d+|review\s+fix(?:es)?|(?:issue|bug|ticket|pr)\s*#?\d+|(?!(?:utf|iso|sha|rfc|aes|rsa|tls|http|md|es|pcm|mp)-)[A-Z]{2,}-\d+)\b|\bdef\s+test_\w*(?:round_?\d+|review_fix|(?:issue|bug|ticket|pr)_?\d+)", where="any", flags=I),
+            P(r"\b(?:it|test|describe)\(\s*[\"'`][^\"'`]*\((?:[^()\"'`]*\b(?:bugbot|greptile|coderabbit|copilot|code review|review)\b|[^()\"'`]*\b\d{4}-\d{2}-\d{2}\b)[^()\"'`]*\)\s*[\"'`]", where="any", flags=I),
+        ),
         message="The test is named after a ticket or a review round, not the behavior it checks.",
         why="'fixes bug 1234' tells the next reader nothing when it fails. The name should say what must stay true.",
         fix="Name the behavior: 'rejects an empty title'.",
         bad='it("fixes bug 1234", () => {', good='it("rejects an empty title", () => {',
-        hits=('it("fixes bug 1234", () => { expect(1).toBe(1); });',), clean=('it("rejects an empty name", () => { expect(1).toBe(1); });',),
+        hits=(
+            'it("fixes bug 1234", () => { expect(1).toBe(1); });',
+            "it('keeps the line when the tab is muted (Bugbot, 2026-12-09)', () => { expect(1).toBe(1); });",
+            "it('drops a stale partial (code review, 2026-12-11)', () => { expect(1).toBe(1); });",
+        ),
+        clean=(
+            'it("rejects an empty name", () => { expect(1).toBe(1); });',
+            "it('reads a binary frame as UTF-8 text, as the vendor samples read every frame', () => { expect(1).toBe(1); });",
+            "it('keeps the caption (the last final) on screen', () => { expect(1).toBe(1); });",
+        ),
     ),
     Rule(
         id="gate-weakened", title="Check switched off in config", severity="high", category="tests", research="gate-weakened",

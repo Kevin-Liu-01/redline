@@ -563,12 +563,17 @@ def _blocking_in_async(ctx: FileContext):
                               f"`{name}` blocks the event loop inside `async def {fn.name}`. Every other task waits.")
 
 
+_GLOBAL_FETCH = re.compile(r"(?<![\w$.])fetch\(")
+
+
 def _fetch_without_timeout(ctx: FileContext):
     if ctx.lang != "ts" or ctx.is_test:
         return
     code = ctx.src.code
-    for m in re.finditer(r"(?<![\w$.])fetch\(", code):
+    for m in _GLOBAL_FETCH.finditer(code):
         call = call_text(code, m.end() - 1)
+        if code[m.end() - 1 + len(call):].lstrip().startswith(("{", ":")):  # `async fetch(request) {` defines a handler
+            continue
         raw_call = ctx.text[m.end() - 1 : m.end() - 1 + len(call)]
         if "signal" not in raw_call and "timeout" not in raw_call.lower():
             yield finding_at(ctx, "fetch-without-timeout", m.start(), m.end() - 1, "`fetch` without a `signal` waits as long as the server likes. Pass `AbortSignal.timeout(ms)`.")
@@ -1003,7 +1008,9 @@ RULES: list[Rule] = [
         why="`fetch` has no default timeout. A hung upstream holds the request, the connection and the user until something else gives up.",
         fix="Pass `signal: AbortSignal.timeout(ms)`.",
         bad="const res = await fetch(url);", good="const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });",
-        hits=("const r = await fetch(url);",), clean=("const r = await fetch(url, { signal: AbortSignal.timeout(5000) });",),
+        hits=("const r = await fetch(url);",),
+        clean=("const r = await fetch(url, { signal: AbortSignal.timeout(5000) });",
+               "export default {\n  async fetch(request: Request) {\n    return handle(request);\n  },\n};", "return env.ASSETS.fetch(request);"),
     ),
     Rule(
         id="no-assertion", title="Test without an assertion", severity="medium", category="tests", research="no-assertion", languages=("ts", "py"), scope="test",
