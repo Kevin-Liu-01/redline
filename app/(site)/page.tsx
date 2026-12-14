@@ -145,8 +145,8 @@ export default async function Home() {
         <Lens />
         <div className="hero-in">
           <h1 className="giant">
-            <span className="line">Dr<Win i={0} at="46% 48%">o</Win>p a di<Win i={1} at="58% 40%">f</Win>f.</span>
-            <span className="line">Re<Win i={2} at="52% 58%">a</Win>d the <em>red<Win i={3} at="62% 52%">l</Win>ine</em>.</span>
+            <span className="line">C<Win i={0} at="46% 48%">o</Win>de <em>revi<Win i={1} at="58% 40%">e</Win>w</em></span>
+            <span className="line">f<Win i={2} at="52% 58%">o</Win>r the <Win i={3} at="62% 52%">a</Win>gent era</span>
           </h1>
           <Intake />
           <GetStarted />
