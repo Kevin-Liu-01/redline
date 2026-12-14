@@ -80,6 +80,8 @@ body { background: var(--base); }
 .giant { margin: 0; font-family: var(--font-display), var(--font-sans), sans-serif; font-size: clamp(36px, 11vw, 156px); line-height: .94; font-weight: 400; letter-spacing: -.01em; }
 .giant .line { display: block; }
 .giant em { font-style: normal; color: var(--red); white-space: nowrap; }
+.giant .split { white-space: nowrap; --cut: .585em; }
+.giant .split .fill { color: transparent; background: linear-gradient(to bottom, var(--ink) 0 var(--cut), transparent var(--cut) calc(var(--cut) + .04em), var(--red) calc(var(--cut) + .04em)); -webkit-background-clip: text; background-clip: text; }
 .win { position: relative; display: inline-block; outline: none; cursor: zoom-in; --pad: clamp(6px, .06em, 12px); --arm: clamp(12px, .13em, 22px); --wt: clamp(2px, .018em, 3.5px); }
 .win .glyph { display: inline-block; color: transparent; -webkit-text-stroke: max(1.5px, .01em) color-mix(in srgb, var(--ink) 38%, transparent); background-image: var(--proof-img, radial-gradient(circle, var(--ink) 0 34%, transparent 36%)); background-size: var(--proof-size, 6px 6px); background-position: var(--bp); -webkit-background-clip: text; background-clip: text; }
 em .win .glyph { -webkit-text-stroke-color: color-mix(in srgb, var(--red) 45%, transparent); background-image: var(--proof-img, radial-gradient(circle, var(--red) 0 34%, transparent 36%)); }

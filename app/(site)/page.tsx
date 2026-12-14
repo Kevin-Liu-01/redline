@@ -146,7 +146,7 @@ export default async function Home() {
         <div className="hero-in">
           <h1 className="giant">
             <span className="line">C<Win i={0} at="46% 48%">o</Win>de <em>revi<Win i={1} at="58% 40%">e</Win>w</em></span>
-            <span className="line">f<Win i={2} at="52% 58%">o</Win>r the <Win i={3} at="62% 52%">a</Win>gent era</span>
+            <span className="line">f<Win i={2} at="52% 58%">o</Win>r the <span className="split"><Win i={3} at="62% 52%">a</Win><span className="fill">gent era</span></span></span>
           </h1>
           <Intake />
           <GetStarted />
