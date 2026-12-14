@@ -1072,6 +1072,7 @@ function restyle(apply) {
   const root = document.documentElement;
   root.classList.add("restyling");
   apply();
+  slideSegs(document, true); // The mono skin sets the text in the code face, which is wider: the pills must fit the new labels.
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("restyling")));
 }
 function cycleSkin() {
@@ -1091,7 +1092,7 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* Segmented controls: the selected pill slides from where it was, across re-renders. */
 const segAt = new Map();
-function slideSegs(root = document) {
+function slideSegs(root = document, snap = false) {
   root.querySelectorAll("[data-seg]").forEach((seg) => {
     const hl = seg.querySelector(":scope > .seg-hl"), on = seg.querySelector(":scope > .on");
     if (!hl) return;
@@ -1103,10 +1104,13 @@ function slideSegs(root = document) {
     // A new pill starts at width 0, so placing it with the transition on would slide it in on every render and page load.
     // It only slides when the selection moved.
     hl.style.transition = "none";
-    if (!from || calm() || (from.x === to.x && from.w === to.w)) { place(to); void hl.offsetWidth; hl.style.transition = ""; return; }
+    if (snap || !from || calm() || (from.x === to.x && from.w === to.w)) { place(to); void hl.offsetWidth; hl.style.transition = ""; return; }
     place(from); void hl.offsetWidth; hl.style.transition = ""; place(to);
   });
 }
+
+// A font that loads after the pill was measured (the mono skin, a Display pick) changes the button widths: re-measure without sliding.
+document.fonts?.addEventListener("loadingdone", () => slideSegs(document, true));
 
 /* Lists: one highlight per list follows the pointer from row to row. Faster for short hops, never over 280 ms. */
 const GLIDE_ROWS = ".item, .node, .rule-row, .finding, .hit";
