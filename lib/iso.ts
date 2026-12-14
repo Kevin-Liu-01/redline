@@ -5,8 +5,8 @@
  */
 import { type Box, iso } from "./scene-model";
 
-export type Tone = "ctx" | "add" | "flag" | "red" | "card" | "ink";
-export type Item = { box: Box; tone: Tone; label?: string; alpha?: number; labelSide?: "under" | "left" };
+export type Tone = "ctx" | "add" | "flag" | "red" | "card" | "ink" | "term" | "term-ink";
+export type Item = { box: Box; tone: Tone; label?: string; alpha?: number; labelSide?: "under" | "left" | "above" };
 
 export const LINE_H = 0.42;
 export const LINE_GAP = 0.34;
@@ -69,9 +69,14 @@ export function faces(b: Box): [string, string, string] {
   ];
 }
 
-/** Where a label sits on screen: centered under the box's lowest corner, or off its left corner. */
-export function labelPoint(b: Box, side: "under" | "left" = "under"): [number, number] {
+/** Where a label sits on screen: centered under the box's lowest corner, off its left corner, or over its highest one. */
+export function labelPoint(b: Box, side: "under" | "left" | "above" = "under"): [number, number] {
   if (side === "left") return iso(b.x - b.w / 2, b.y, b.z + b.d / 2);
+  if (side === "above") {
+    const [x] = iso(b.x, b.y, b.z);
+    const [, y] = iso(b.x - b.w / 2, b.y + b.h / 2, b.z - b.d / 2);
+    return [x, y];
+  }
   const [x] = iso(b.x, b.y, b.z);
   const [, y] = iso(b.x + b.w / 2, b.y - b.h / 2, b.z + b.d / 2);
   return [x, y];

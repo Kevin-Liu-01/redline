@@ -1,0 +1,16 @@
+{
+  "core": [
+    ["Katagami Sans", "KatagamiSans.woff2", "normal", "100 900"],
+    ["Katagami Sans", "KatagamiSans-Italic.woff2", "italic", "100 900"],
+    ["Katagami Mono", "KatagamiMono.woff2", "normal", "100 900"],
+    ["Redline Display", "RedlineDisplay.woff2", "normal", "100 900"]
+  ],
+  "extra": [
+    ["Inter", "Inter.woff2", "normal", "100 900"],
+    ["Geist", "Geist.woff2", "normal", "100 900"],
+    ["Geist Mono", "GeistMono.woff2", "normal", "100 900"],
+    ["IBM Plex Mono", "IBMPlexMono.woff2", "normal", "400"],
+    ["IBM Plex Mono", "IBMPlexMono-SemiBold.woff2", "normal", "600"],
+    ["Paper Mono", "PaperMono.woff2", "normal", "100 900"]
+  ]
+}

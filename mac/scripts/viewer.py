@@ -3,6 +3,7 @@
 Usage: python3 scripts/viewer.py <out dir>. The app fills in {{title}} and /*MANIFEST*/null, then streams changes in.
 """
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -12,12 +13,21 @@ out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 (out / "fonts").mkdir(exist_ok=True)
 
-faces = [("Katagami Sans", "KatagamiSans.woff2", "normal"), ("Katagami Sans", "KatagamiSans-Italic.woff2", "italic"), ("Katagami Mono", "KatagamiMono.woff2", "normal"), ("Redline Display", "RedlineDisplay.woff2", "normal")]
-css = "\n".join(f'@font-face {{ font-family: "{fam}"; src: url("fonts/{name}") format("woff2"); font-weight: 100 900; font-style: {style}; font-display: block; }}'
-                for fam, name, style in faces)
-for _, name, _ in faces:
+FONTS = json.loads((SITE / "fonts" / "fonts.json").read_text())
+
+
+def faces(group: str) -> str:
+    return "\n".join(f'@font-face {{ font-family: "{fam}"; src: url("fonts/{name}") format("woff2"); font-weight: {weight}; font-style: {style}; font-display: block; }}'
+                     for fam, name, style, weight in FONTS[group])
+
+
+css = faces("core")
+# The faces a reader can pick in Display; the viewer loads this file only on a pick.
+(out / "fonts.css").write_text(faces("extra"))
+for _, name, _, _ in FONTS["core"] + FONTS["extra"]:
     shutil.copy(SITE / "fonts" / name, out / "fonts" / name)
 shutil.copy(SITE / "fonts" / "OFL.txt", out / "fonts" / "OFL.txt")
+shutil.copytree(SITE / "fonts" / "licenses", out / "fonts" / "licenses", dirs_exist_ok=True)
 loader = (SITE / "loader.css").read_text()
 (out / "app.css").write_text((SITE / "app.css").read_text().replace("/*FONTS*/", css).replace("/*LOADER*/", loader))
 # The app's own pages (starting up, errors) show the same loader.

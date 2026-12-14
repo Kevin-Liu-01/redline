@@ -138,13 +138,13 @@ def change_detail(change: Change, rules: list[Rule], options: dict) -> tuple[dic
     return {"id": change.id, "files": files}, summary
 
 
-def _font_faces() -> str:
-    """Katagami Sans and Mono, and Redline Display for headlines, as data URIs, so the site renders the same from file:// (OFL, see OFL.txt)."""
-    faces = [("Katagami Sans", "KatagamiSans.woff2", "normal"), ("Katagami Sans", "KatagamiSans-Italic.woff2", "italic"), ("Katagami Mono", "KatagamiMono.woff2", "normal"), ("Redline Display", "RedlineDisplay.woff2", "normal")]
+def _font_faces(group: str) -> str:
+    """The faces in fonts/fonts.json as data URIs, so the site renders the same from file:// (all OFL, see the licenses).
+    "core" goes into app.css; "extra" (the faces a reader can pick in Display) goes into fonts.css, which loads only on a pick."""
     out = []
-    for family, name, style in faces:
+    for family, name, style, weight in json.loads((SITE / "fonts" / "fonts.json").read_text())[group]:
         data = base64.b64encode((SITE / "fonts" / name).read_bytes()).decode()
-        out.append(f'@font-face {{ font-family: "{family}"; src: url(data:font/woff2;base64,{data}) format("woff2"); font-weight: 100 900; font-style: {style}; font-display: swap; }}')
+        out.append(f'@font-face {{ font-family: "{family}"; src: url(data:font/woff2;base64,{data}) format("woff2"); font-weight: {weight}; font-style: {style}; font-display: swap; }}')
     return "\n".join(out)
 
 
@@ -182,10 +182,14 @@ def build(cfg: dict, out: Path | None = None, log=print) -> Path:
 
     manifest = make_manifest(cfg.get("title", "redline"), cfg.get("github"), rules, manifest_groups)
     js = (SITE / "app.js").read_bytes()
-    css = (SITE / "app.css").read_text().replace("/*FONTS*/", _font_faces()).replace("/*LOADER*/", (SITE / "loader.css").read_text())
+    css = (SITE / "app.css").read_text().replace("/*FONTS*/", _font_faces("core")).replace("/*LOADER*/", (SITE / "loader.css").read_text())
     (out / "app.js").write_bytes(js)
     (out / "app.css").write_text(css)
+    (out / "fonts.css").write_text(_font_faces("extra"))
     (out / "OFL.txt").write_bytes((SITE / "fonts" / "OFL.txt").read_bytes())
+    (out / "licenses").mkdir()
+    for lic in (SITE / "fonts" / "licenses").iterdir():
+        (out / "licenses" / lic.name).write_bytes(lic.read_bytes())
     sprite = (SITE / "icons.svg").read_text().replace("<svg ", '<svg style="display:none" aria-hidden="true" ', 1)
     page = (SITE / "index.html").read_text()
     page = page.replace("<!--ICONS-->", sprite).replace("{{title}}", html.escape(cfg.get("title", "redline")))

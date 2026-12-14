@@ -209,11 +209,12 @@ pnpm dev
 
 After changing rules, run `python scripts/sync_web.py`; tests fail when the web data is stale.
 
-The fonts are subset from Katagami with `scripts/subset_fonts.py` (and cut for the social cards with `scripts/og_fonts.py`). Redline Display, the face the titles and the wordmark are set in, is drawn by `scripts/display_font.py`. The interface icons are built from Phosphor with `scripts/build_icons.py`; the comic category icons are drawn by `scripts/comic_icons.py`. All outputs are committed.
+The fonts are subset from Katagami with `scripts/subset_fonts.py`, which also cuts the faces a reader can pick in the viewer's Display menu (`--extra`). The list of faces lives in `src/redline/site/fonts/fonts.json` (and cut for the social cards with `scripts/og_fonts.py`). Redline Display, the face the titles and the wordmark are set in, is drawn by `scripts/display_font.py`. The interface icons are built from Phosphor with `scripts/build_icons.py`; the comic category icons are drawn by `scripts/comic_icons.py`. All outputs are committed.
 
 ## Credits
 
 - Katagami Sans and Katagami Mono, SIL Open Font License 1.1. See [src/redline/site/fonts/OFL.txt](src/redline/site/fonts/OFL.txt).
+- Inter, Geist, Geist Mono, IBM Plex Mono and Paper Mono, the faces in the viewer's Display menu, SIL Open Font License 1.1. Each license is in [src/redline/site/fonts/licenses](src/redline/site/fonts/licenses).
 - Phosphor Icons, MIT License, Copyright (c) 2020 Phosphor Icons.
 - [@pierre/diffs](https://www.npmjs.com/package/@pierre/diffs), Apache License 2.0, renders the diffs on the home page.
 - The research behind the rules is credited row by row in [docs/research.md](docs/research.md).

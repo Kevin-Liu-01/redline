@@ -130,7 +130,7 @@ a.mark:hover .wm-dot { transform: rotate(-28deg) translateY(-1.5px); }
 .main { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
 .bar { min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 8px; padding: 10px 34px 10px 20px; min-height: 52px; background: var(--bg); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .bar .menu { display: none; }
-.bar h1 { margin: 0; font: 400 17px/1.3 var(--display); letter-spacing: 0; min-width: 0; flex: 1 1 320px; display: flex; gap: 10px; align-items: baseline; }
+.bar h1 { margin: 0; font: var(--display-w, 400) 17px/1.3 var(--display); letter-spacing: 0; min-width: 0; flex: 1 1 320px; display: flex; gap: 10px; align-items: baseline; }
 .bar h1 .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar h1 a { color: var(--ink-3); text-decoration: none; font: 450 13px var(--sans); font-variant-numeric: tabular-nums; flex: none; }
 .bar h1 a:hover { color: var(--ink); }
@@ -172,7 +172,7 @@ button.sf-new { border: 0; cursor: pointer; font: inherit; font-size: 13px; font
 .welcome, .scene { --tone: radial-gradient(circle, color-mix(in srgb, var(--ink) 14%, transparent) 0 1.3px, transparent 1.5px) 0 0 / 6px 6px;
   }
 .welcome { max-width: 620px; margin: 0 auto; padding: 64px 28px 56px; }
-.wl-hero { margin: 0 0 12px; font: 400 clamp(36px, 4.8vw, 58px)/1 var(--display); letter-spacing: -.01em; white-space: nowrap; }
+.wl-hero { margin: 0 0 12px; font: var(--display-w, 400) clamp(36px, 4.8vw, 58px)/1 var(--display); letter-spacing: -.01em; white-space: nowrap; }
 /* The red pen swipes under the key word and runs past it, like the line in the mark. */
 .wl-hero em { position: relative; z-index: 0; font-style: normal; }
 .wl-hero em::after { content: ""; position: absolute; z-index: -1; left: -.04em; right: -.4em; bottom: .06em; height: .38em; background: var(--red); clip-path: polygon(0 14%, 100% 0, 99% 100%, 1% 86%); transform: skewX(-14deg) scaleX(0); transform-origin: left; animation: wl-pen 560ms var(--out) 180ms forwards; }
@@ -220,7 +220,7 @@ button.sf-new { border: 0; cursor: pointer; font: inherit; font-size: 13px; font
 .scene-stamp.ok { background: var(--add-ink); color: var(--bg); }
 .scene-stamp .icon { width: 22px; height: 22px; }
 @keyframes stamp { from { transform: rotate(10deg) scale(1.8); opacity: 0; } 60% { transform: rotate(10deg) scale(.92); opacity: 1; } }
-.scene h2 { margin: 4px 0 0; font: 400 30px/1.05 var(--display); letter-spacing: -.005em; }
+.scene h2 { margin: 4px 0 0; font: var(--display-w, 400) 30px/1.05 var(--display); letter-spacing: -.005em; }
 .scene p { margin: 0; color: var(--ink-2); max-width: 44ch; }
 .scene code { font: 12px var(--mono); }
 .scene-acts { display: flex; gap: 8px; margin-top: 6px; }
@@ -271,7 +271,8 @@ mark.hl.low { box-shadow: inset 0 -1px 0 var(--ink-3); }
 .was .lbl { font: 600 10.5px var(--sans); color: var(--ink-3); flex: none; text-transform: lowercase; }
 .was .prev { overflow: hidden; text-overflow: ellipsis; text-decoration: line-through; text-decoration-color: var(--ink-3); }
 .split .r { grid-template-columns: 44px minmax(0, 1fr) 44px minmax(0, 1fr); }
-.split .c { overflow: hidden; text-overflow: clip; }
+/* Each half is narrow, so split view always wraps: a long line breaks onto the next row instead of running under the gutter. */
+.split .c { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 .split .r .c.del { background: var(--was); color: var(--ink-3); }
 .split .r .c.add { background: var(--add-row, var(--add)); }
 .split .r .c.empty { background: repeating-linear-gradient(135deg, transparent 0 5px, var(--hover) 5px 6px); }
@@ -284,10 +285,18 @@ mark.hl.low { box-shadow: inset 0 -1px 0 var(--ink-3); }
 .note::before { z-index: 1; content: ""; position: absolute; left: 18px; top: -5px; width: 9px; height: 9px; background: var(--raise); box-shadow: -1px -1px 0 var(--line); transform: rotate(45deg); }
 .nf + .nf { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .nf.off { opacity: .55; }
-.note-h { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: start; }
-.note-h .sev { margin-top: 6px; }
-.note-h p { margin: 0; color: var(--ink-2); }
-.note-h p b { color: var(--ink); font-weight: 600; }
+.note-h { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.note-h > .cicon { width: 18px; height: 18px; margin-top: 1px; }
+.note-b { min-width: 0; display: grid; gap: 4px; }
+.note-t { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.note-t b { color: var(--ink); font-weight: 650; }
+.note-sev { padding: 1px 6px 2px; border-radius: 4px; font: 600 10.5px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; background: var(--surface); color: var(--ink-3); }
+.note-sev.high { background: var(--red); color: #fff; }
+.note-sev.medium { background: var(--red-mark); color: var(--red-ink); }
+.note-m { margin: 0; color: var(--ink-2); line-height: 1.55; }
+.note-fix { margin: 2px 0 0; color: var(--ink-2); font-size: .95em; line-height: 1.55; }
+.note-fix > span { display: inline-block; margin-right: 7px; vertical-align: 1px; padding: 0 5px; border-radius: 3px; font: 600 10px/1.6 var(--mono); letter-spacing: .06em; text-transform: uppercase; background: var(--add-row, var(--add)); color: var(--ink); }
+mark.kw { padding: 0 1px; color: var(--ink); background: linear-gradient(transparent 56%, color-mix(in srgb, var(--red) 26%, transparent) 56%); }
 .note-h .acts { display: flex; gap: 0; margin: -3px -4px -3px 0; opacity: 0; transition: opacity var(--fast); }
 .nf:hover .acts, .nf:focus-within .acts, .acts:has(.busy) { opacity: 1; }
 @media (hover: none) { .note-h .acts { opacity: 1; } }
@@ -677,4 +686,13 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 .meta button.refs:hover { color: var(--ink); }
 :root[data-skin="comic"] .dpop { border-radius: 3px; box-shadow: 4px 4px 0 var(--ink); }
 :root[data-skin="comic"] .sw button { border-radius: 3px; }
+/* Fonts picked in Display. These come after the skins so a reader's pick wins over the mono skin. The faces load from fonts.css on the first pick.
+   Text sizes stay put: each face's fallback chain ends in the same system faces as the default. */
+:root[data-font-head="inter"] { --display: "Inter", ui-sans-serif, system-ui, sans-serif; --display-w: 650; }
+:root[data-font-head="geist"] { --display: "Geist", ui-sans-serif, system-ui, sans-serif; --display-w: 650; }
+:root[data-font-text="inter"] { --sans: "Inter", ui-sans-serif, system-ui, sans-serif; }
+:root[data-font-text="geist"] { --sans: "Geist", ui-sans-serif, system-ui, sans-serif; }
+:root[data-font-code="geist"] { --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; }
+:root[data-font-code="plex"] { --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace; }
+:root[data-font-code="paper"] { --mono: "Paper Mono", ui-monospace, "SF Mono", Menlo, monospace; }
 /*LOADER*/

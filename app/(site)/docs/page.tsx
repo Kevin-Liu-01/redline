@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { WaysIn } from "@/components/figures";
+import { Icon } from "@/components/icon";
 import { PageHead, PillNav } from "@/components/page-head";
 import type { ReactNode } from "react";
 import { REPO, RULES, SITE, TEMPLATES } from "@/lib/data";
@@ -68,9 +69,16 @@ const RESPONSE = `{
 }`;
 
 /** One docs section as a comic panel: the section name on a caption tab, the text on the sheet. */
+/** The comic icon printed in each section's corner. */
+const ICON: Record<string, string> = {
+  start: "link", viewer: "eye", keys: "keys", export: "download", templates: "files", cli: "cli", config: "config", "own-rules": "custom",
+  api: "api", agents: "agents", privacy: "lock", "self-host": "fork", speed: "perf", contribute: "rules",
+};
+
 function Panel({ id, title, span, red = false, children }: { id: string; title: string; span: 4 | 5 | 6 | 7 | 12; red?: boolean; children: ReactNode }) {
   return (
     <section id={id} className={`panel-c prose doc-p s${span}`}>
+      <Icon name={`c-${ICON[id]}`} className="cicon doc-icon" />
       <h2 className={red ? "caption-c red" : "caption-c"}>{title}</h2>
       {children}
     </section>

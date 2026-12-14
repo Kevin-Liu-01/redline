@@ -153,6 +153,29 @@ ICONS: dict[str, list[tuple[str, str]]] = {
         ("R", '<circle cx="10" cy="16" r="7"/>'),
         ("p", '<circle cx="8.5" cy="16" r="2.2"/>'),
     ],
+    # Docs sections
+    "link": [
+        ("k", '<rect x="2.8" y="11.5" width="15" height="9" rx="4.5" transform="rotate(-35 10.3 16)" stroke-width="3.2"/>'),
+        ("kr", '<rect x="14.2" y="11.5" width="15" height="9" rx="4.5" transform="rotate(-35 21.7 16)" stroke-width="3.2"/>'),
+    ],
+    "keys": [
+        ("P", '<rect x="3" y="5" width="12" height="12" rx="2"/>'),
+        ("R", '<rect x="17" y="5" width="12" height="12" rx="2"/>'),
+        ("P", '<rect x="5" y="20" width="22" height="7.5" rx="2"/>'),
+        ("k", '<path d="M10.2 8.5v5.6a1.8 1.8 0 0 1-3 1.2" stroke-width="1.9"/>'),
+        ("kp", '<path d="M21 8v6.6M25.2 8.8l-4.1 2.9 4.1 2.9" stroke-width="1.9"/>'),
+    ],
+    "config": [
+        ("k", '<path d="M3.5 8.5h25M3.5 16h25M3.5 23.5h25" stroke-width="2.4"/>'),
+        ("R", '<rect x="18" y="4.5" width="5.5" height="8" rx="1.2"/>'),
+        ("P", '<rect x="7.5" y="12" width="5.5" height="8" rx="1.2"/>'),
+        ("P", '<rect x="16" y="19.5" width="5.5" height="8" rx="1.2"/>'),
+    ],
+    "lock": [
+        ("k", '<path d="M10.5 14.5V10a5.5 5.5 0 0 1 11 0v4.5" stroke-width="3"/>'),
+        ("R", '<rect x="5.5" y="14" width="21" height="15" rx="2"/>'),
+        ("p", '<path d="M16 18.3a2.1 2.1 0 0 1 1.2 3.8l.7 3.4h-3.8l.7-3.4a2.1 2.1 0 0 1 1.2-3.8z" stroke-width="1"/>'),
+    ],
 }
 
 

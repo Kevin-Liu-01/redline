@@ -30,6 +30,9 @@ def test_demo_builds(tmp_path):
     assert len(manifest["rules"]) > 120 and manifest["templates"]
     assert 'id="i-git-pull-request"' in page  # icons are inlined
     assert "Katagami Sans" in (out / "app.css").read_text() and "/*FONTS*/" not in (out / "app.css").read_text()
+    # The faces a reader can pick in Display sit in fonts.css, not app.css, with their licenses beside them.
+    assert 'font-family: "Inter"' not in (out / "app.css").read_text() and '"Paper Mono"' in (out / "fonts.css").read_text()
+    assert (out / "licenses" / "PaperMono-OFL.txt").exists()
     for it in items:
         detail = read_js(out / "data" / f"{it['id']}.js")
         assert detail["id"] == it["id"] and detail["files"]

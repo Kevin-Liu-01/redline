@@ -246,6 +246,19 @@ function lineHTML(text, f, marks, n) {
 }
 
 const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+/* A flag's message, made scannable: backticked and parenthesised code becomes code, and the words that carry the harm get a marker. */
+const CODEISH = /[*=(){}[\]<>$._/\;:'"&]/;
+const PAREN = /\(((?:[^()]|\([^()]*\)){2,90})\)/g;
+const HARM = /\b(every|each|never|always|any|all|whole|nobody|silently|forever|again|twice|inside a loop|per item|N\+1|XSS|injection|race|leaks?|hangs?|swallows?|lost|wrong|unbounded|untrusted|arbitrary|remote code execution|rewrite the query)\b/gi;
+function rich(s) {
+  return String(s).split(/(`[^`]+`)/).map((part) => {
+    if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) return `<code>${esc(part.slice(1, -1))}</code>`;
+    const codes = [];
+    let t = part.replace(PAREN, (m, inner) => (CODEISH.test(inner) ? `(\u0000${codes.push(inner) - 1}\u0000)` : m));
+    t = esc(t).replace(HARM, '<mark class="kw">$1</mark>');
+    return t.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[+i])}</code>`);
+  }).join("");
+}
 const narrow = () => matchMedia("(max-width: 980px)").matches;
 /* The comic loader (loader.css): code prints in, the pen strikes line 4, a stamp lands. The site's components/loader.tsx draws the same. */
 const LOADER_LINES = [58, 82, 44, 74, 66, 36];
@@ -478,13 +491,24 @@ function renderBar() {
 function panelOpen() { return narrow() ? document.getElementById("app").classList.contains("panel-open") : S.panel; }
 
 /* Display options (the Aa menu): row colors, syntax, text size and wrapping, applied as attributes on the root. */
-const DISPLAY_DEFAULT = { add: "green", flag: "red", syntax: "on", rows: "striped", size: "m", wrap: false };
+const DISPLAY_DEFAULT = { add: "green", flag: "red", syntax: "on", rows: "striped", size: "m", wrap: false, fontHead: "redline", fontText: "katagami", fontCode: "katagami" };
 const DISPLAY = { ...DISPLAY_DEFAULT, ...store.get("display", {}) };
 const SWATCH = { green: "var(--add-rail)", blue: "#3b82f6", amber: "#e0a106", red: "var(--red)", orange: "#f08a24", violet: "#8b5cf6" };
 function applyDisplay() {
   const r = document.documentElement.dataset;
-  for (const k of ["add", "flag", "syntax", "rows", "size"]) if (DISPLAY[k] === DISPLAY_DEFAULT[k]) delete r[k]; else r[k] = DISPLAY[k];
+  for (const k of ["add", "flag", "syntax", "rows", "size", "fontHead", "fontText", "fontCode"]) if (DISPLAY[k] === DISPLAY_DEFAULT[k]) delete r[k]; else r[k] = DISPLAY[k];
   if (DISPLAY.wrap) r.wrap = ""; else delete r.wrap;
+  if (r.fontHead || r.fontText || r.fontCode) loadFonts();
+}
+/* The faces beyond Katagami live in fonts.css beside app.css (data URIs in a static build, so file:// works). Only a pick loads them. */
+const APP_CSS = /(^|\/)app\.css(\?.*)?$/;
+function loadFonts() {
+  if (document.getElementById("rl-fonts")) return;
+  const css = [...document.querySelectorAll('link[rel="stylesheet"]')].find((l) => APP_CSS.test(l.getAttribute("href") || ""));
+  if (!css) return;
+  const link = document.createElement("link");
+  link.id = "rl-fonts"; link.rel = "stylesheet"; link.href = css.getAttribute("href").replace(APP_CSS, "$1fonts.css");
+  document.head.appendChild(link);
 }
 applyDisplay();
 const dispOpen = () => !!document.getElementById("display")?.classList.contains("on");
@@ -499,6 +523,9 @@ function displayHTML() {
     <div class="dp-row"><span>Rows</span>${seg("rows", [["striped", "Striped"], ["plain", "Plain"]])}</div>
     <div class="dp-row"><span>Text size</span>${seg("size", [["s", "S"], ["m", "M"], ["l", "L"], ["xl", "XL"]])}</div>
     <div class="dp-row"><span>Wrap long lines</span>${seg("wrap", [[false, "Off"], [true, "On"]])}</div>
+    <div class="dp-row"><span>Headings</span>${seg("fontHead", [["redline", "Redline"], ["inter", "Inter"], ["geist", "Geist"]])}</div>
+    <div class="dp-row"><span>Text</span>${seg("fontText", [["katagami", "Katagami"], ["inter", "Inter"], ["geist", "Geist"]])}</div>
+    <div class="dp-row"><span>Code</span>${seg("fontCode", [["katagami", "Katagami"], ["geist", "Geist"], ["plex", "Plex"], ["paper", "Paper"]])}</div>
     <div class="dp-foot"><button class="btn ${plain ? "on" : ""}" data-act="dplain">Just the code</button><button class="btn" data-act="dreset">Reset</button></div>`;
 }
 function toggleDisplay(open = !dispOpen()) {
@@ -557,12 +584,13 @@ function sevAttr(list) { return list.length ? ` data-sev="${3 - Math.min(...list
 function marksFor(list) { return list.flatMap((f) => f.spans.map(([s, e]) => [s, e, f.r.severity])); }
 function noteHTML(f) {
   const r = f.r, open = S.open.has(f.fid), dis = S.dismissed[f.fid];
-  let h = `<div class="nf ${f.added ? "" : "off"}" data-fid="${esc(f.fid)}" id="n-${esc(f.fid)}"><div class="note-h"><span class="sev ${r.severity}"></span>
-    <p><b>${esc(r.title)}.</b> ${md(f.msg)}${f.added ? "" : ` <span class="tag">existing</span>`}</p>
+  let h = `<div class="nf ${f.added ? "" : "off"}" data-fid="${esc(f.fid)}" id="n-${esc(f.fid)}"><div class="note-h">${cicon(r.category)}
+    <div class="note-b"><div class="note-t"><b>${esc(r.title)}</b><span class="note-sev ${r.severity}">${r.severity}</span>${f.added ? "" : `<span class="tag">existing</span>`}</div>
+    <p class="note-m">${rich(f.msg)}</p><p class="note-fix"><span>Fix</span>${rich(r.fix)}</p></div>
     <span class="acts">${editable() ? `<button class="ibtn" data-act="ed-open" data-tip="Edit here" aria-label="Edit this line">${icon("pencil-simple", "sm")}</button>${M.host?.agent ? fixHTML(f, true) : ""}` : ""}<button class="ibtn" data-act="explain" data-tip="Why and how to fix" aria-label="Explain" aria-expanded="${open}">${icon("lightbulb", "sm")}</button>
     <button class="ibtn" data-act="mute" data-tip="Hide this rule" aria-label="Hide rule">${icon("eye-slash", "sm")}</button>
     <button class="ibtn" data-act="dismiss" data-tip="Dismiss" data-key="d" aria-label="Dismiss">${icon(dis ? "arrow-counter-clockwise" : "x", "sm")}</button></span></div>`;
-  if (open) h += `<div class="more"><div><b>Why.</b> ${md(r.why)}</div><div><b>Fix.</b> ${md(r.fix)}</div>${r.bad ? `<div class="ex"><pre class="bad">${esc(r.bad)}</pre><pre class="good">${esc(r.good)}</pre></div>` : ""}</div>`;
+  if (open) h += `<div class="more"><div><b>Why.</b> ${rich(r.why)}</div>${r.bad ? `<div class="ex"><pre class="bad">${esc(r.bad)}</pre><pre class="good">${esc(r.good)}</pre></div>` : ""}</div>`;
   if (S.dismissing === f.fid) h += `<form class="dismiss-form" data-fid="${esc(f.fid)}"><input name="reason" placeholder="Reason" aria-label="Reason for dismissing" autocomplete="off"><button class="btn" type="submit">Dismiss</button></form>`;
   return h + `</div>`;
 }
@@ -1072,8 +1100,11 @@ function slideSegs(root = document) {
     segAt.set(seg.dataset.seg, to);
     const place = (r) => { hl.style.transform = `translateX(${r.x}px)`; hl.style.width = `${r.w}px`; };
     hl.style.opacity = "1";
-    if (!from || calm() || (from.x === to.x && from.w === to.w)) { place(to); return; }
-    hl.style.transition = "none"; place(from); void hl.offsetWidth; hl.style.transition = ""; place(to);
+    // A new pill starts at width 0, so placing it with the transition on would slide it in on every render and page load.
+    // It only slides when the selection moved.
+    hl.style.transition = "none";
+    if (!from || calm() || (from.x === to.x && from.w === to.w)) { place(to); void hl.offsetWidth; hl.style.transition = ""; return; }
+    place(from); void hl.offsetWidth; hl.style.transition = ""; place(to);
   });
 }
 
