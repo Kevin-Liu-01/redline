@@ -1,6 +1,6 @@
 # Rules
 
-redline ships 151 rules. Each one explains itself inline; this page lists them all.
+redline ships 154 rules. Each one explains itself inline; this page lists them all.
 
 ## AI tells
 
@@ -37,7 +37,7 @@ redline ships 151 rules. Each one explains itself inline; this page lists them a
 | `broad-except` | except Exception | medium | py | Catching `Exception` treats a typo, a None and a network error the same way. Bugs get handled as if they were expected failures. |
 | `catch-returns-empty` | Error turned into an empty value | medium | ts, py | Returning `null` or `[]` from a catch makes 'it failed' look like 'there was nothing'. The UI shows an empty list instead of an error. |
 | `log-and-continue` | Logs the error and carries on | medium | ts, py | Logging an error and continuing means the caller thinks it worked. The log line is the only witness, and nobody reads it in time. |
-| `match-error-message` | Branches on error text | medium | ts, py | Error messages are for people and change without notice. A reworded message silently changes control flow. |
+| `match-error-message` | Branches on error text | medium | ts, py (prod code) | Error messages are for people and change without notice. A reworded message silently changes control flow. |
 | `missing-timeout` | Network call without a timeout | medium | py | Without a timeout one stuck upstream holds a worker until the process dies. At scale that becomes an outage. |
 | `throw-literal` | Throws a non-Error | medium | ts | Throwing a string or object loses the stack trace and breaks `instanceof Error` checks in handlers. |
 | `assert-for-validation` | assert used for validation | low | py (prod code) | Asserts are for invariants in tests and debugging. Under `python -O` they are removed, so input validation built on them disappears. |
@@ -85,6 +85,7 @@ redline ships 151 rules. Each one explains itself inline; this page lists them a
 | `sleep-in-test` | Fixed sleep in a test | medium | ts, py (test code) | Sleeps make tests slow and flaky at once: they guess how long something takes instead of waiting for it. |
 | `test-retry` | Retries a flaky test | medium | any | Auto-retries turn real races and order bugs into green builds. The flake is still there, now invisible. |
 | `wall-clock-assert` | Asserts on wall time | medium | ts, py (test code) | Real time depends on the machine and its load. A test that passes in 2 s on a laptop fails on a busy runner, and the failure says nothing about the code. |
+| `assert-error-text` | Asserts on error text | low | ts, py (test code) | Messages are written for people and get reworded. A test pinned to the text fails on a copy edit and says nothing about what the code did. |
 | `mock-heavy` | Mock | low | ts, py (test code) | Every mock is a place where the test checks your assumption about the other code instead of the code itself. Heavy mocking is how suites pass while production breaks. |
 | `test-named-for-history` | Test named after a ticket | low | ts, py (test code) | 'fixes bug 1234' tells the next reader nothing when it fails. The name should say what must stay true. |
 | `weak-assertion` | Weak assertion | low | ts, py (test code) | 'It returned something' passes for wrong answers too. These assertions inflate coverage without catching regressions. |
@@ -98,6 +99,7 @@ redline ships 151 rules. Each one explains itself inline; this page lists them a
 | `select-star` | Reads whole rows | medium | any | Whole-row reads move columns nobody uses, defeat covering indexes, and pull large JSON or text columns off disk on every call. They get slower as the table grows. |
 | `sequential-awaits` | Awaits that could run together | medium | ts, py | Each await waits for the one before. When the second call doesn't need the first one's result, the latency adds up for nothing. |
 | `spread-accumulator` | Quadratic reduce | medium | ts | `{...acc, [k]: v}` inside reduce rebuilds the whole object each iteration. Fine for 10 items, a stall for 10,000. |
+| `unbounded-select` | List query with no limit | medium | ts, py, c, sql | A list read with no LIMIT returns every row that matches. It is fast in development and slows down, or runs out of memory, as the table grows. |
 | `fstring-in-logger` | f-string in a log call | low | py | f-strings run even when the level is off, and they defeat log grouping because every message is unique. |
 | `jsonb-hot-read` | Filters on a key in a JSON column | low | ts, py, c, sql | A large jsonb value is stored out of line. A WHERE, JOIN, ORDER BY or GROUP BY on one of its keys, or a key read from a whole table, decompresses the whole document of every row, and no plain index helps. |
 | `lookup-in-loop` | Array scan inside a loop | low | ts | `.find` or `.includes` inside a loop scans the array once per item: O(n²). Unnoticeable at 50 items, a freeze at 50,000. |
@@ -143,6 +145,7 @@ redline ships 151 rules. Each one explains itself inline; this page lists them a
 | `duplicate-block` | Duplicated block | medium | ts, py, c (prod code) | Copy-pasted code drifts: a fix lands in one copy and not the other. Models duplicate rather than find the existing helper. |
 | `feature-toggle` | Old/new switch | medium | ts, py | A toggle that keeps the old path alive doubles the states to test, and the old path rots because nobody runs it. |
 | `long-function` | Long function | medium | ts, py | Long functions mix several jobs. They're hard to name, test and change without breaking a part you didn't read. |
+| `many-positional-params` | Eight or more positional parameters | medium | py | With eight positional slots, a call reads as a row of bare values. Swap two of the same type and the code still runs, with the wrong numbers. |
 | `pass-through` | Pass-through wrapper | medium | ts, py | A function that only forwards its arguments adds a name to learn and a hop to follow, and hides nothing. Ousterhout calls this a shallow module. |
 | `unreachable-code` | Unreachable code | medium | ts, py | Code after a `return` never runs. It misleads readers and usually means a merge or edit went wrong. |
 | `boolean-args` | Boolean arguments | low | ts, py | `render(user, true, false)` hides intent and makes swapping two flags a silent bug. |

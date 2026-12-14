@@ -6,7 +6,9 @@ and `bad`/`good` show the change. `hits` and `clean` are the rule's own tests.
 
 from __future__ import annotations
 
+import math
 import re
+from collections import Counter
 
 from .base import Pattern as P
 from .base import FileContext, Finding, Rule, finding_at
@@ -129,6 +131,52 @@ def _weak_hash(ctx: FileContext):
         yield Finding("weak-hash", idx + 1, [(m.start(), m.end())], f"`{m.group(0).rstrip('(')}` is broken for security use.")
 
 
+# html-injection: one plain literal with nothing pasted in (`insertAdjacentHTML('beforeend', '<li></li>')`) carries no input.
+_HTML_LITERAL = r"""(?:"[^"]*"|'[^']*'|`[^`$]*`)"""
+_FIXED_HTML = (
+    rf"(?:\.(?:inner|outer)HTML\s*=\s*|\binsertAdjacentHTML\(\s*{_HTML_LITERAL}\s*,\s*|\bdocument\.write\(\s*)"
+    rf"{_HTML_LITERAL}\s*\)?\s*;?\s*(?://.*)?$"
+)
+
+
+# hardcoded-secret ----------------------------------------------------------------------------
+_SECRET_MESSAGE = "Looks like a real credential in source."
+_NAMED_SECRET = re.compile(
+    r"\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)\b[\"']?\s*[:=]\s*[\"']([^\"'\s]{8,})[\"']", re.I
+)
+_SECRET_EXCUSE = re.compile(r"process\.env|os\.environ|getenv|example|changeme|placeholder|dummy|xxxx|<[^>]+>|\$\{|your[_-]", re.I)
+# A test fixture's stand-in says so (`fake-client-secret`), or is too regular to be a real key (`access-abc123def456`).
+_PLACEHOLDER = re.compile(r"fake|test|dummy|mock|stub|sample|placeholder", re.I)
+_TOKEN_RUN = re.compile(r"[A-Za-z0-9+/=]{16,}")
+_MIN_TOKEN_BITS = 3.3
+
+
+def _looks_random(value: str) -> bool:
+    """True when the value holds a 16+ character run of letters and digits with key-like entropy."""
+    for run in _TOKEN_RUN.findall(value):
+        if not (any(c.isdigit() for c in run) and any(c.isalpha() for c in run)):
+            continue
+        n = len(run)
+        bits = -sum(k / n * math.log2(k / n) for k in Counter(run).values())
+        if bits >= _MIN_TOKEN_BITS:
+            return True
+    return False
+
+
+def _named_secret(ctx: FileContext):
+    """A credential-named field set to a literal. In test files the value must also look like a real key: fixtures
+    are full of `fake-client-secret` and `ticket-secret-for-tests`. Provider formats (`sk-`, `ghp_`) flag everywhere."""
+    for idx, raw in enumerate(ctx.lines):
+        if _SECRET_EXCUSE.search(raw):
+            continue
+        for m in _NAMED_SECRET.finditer(raw):
+            value = m.group(1)
+            if ctx.is_test and (_PLACEHOLDER.search(value) or not _looks_random(value)):
+                continue
+            yield Finding("hardcoded-secret", idx + 1, [(m.start(), m.end())], _SECRET_MESSAGE)
+            break
+
+
 # silent-default ------------------------------------------------------------------------------
 _TS_FALLBACK = re.compile(r"\?\?\s*(?:\[\s*\]|\{\s*\}|\"\"|''|``)(?![\w.])")
 _PY_FALLBACK = re.compile(r"\.get\([^()]*,\s*(?:\"\"|''|\[\s*\]|\{\s*\})\s*\)")
@@ -228,6 +276,36 @@ def _jsonb_filter(ctx: FileContext):
             what = "Reads a key out of a JSON column for every row" if clause == "select" else "Filters or sorts on a key inside a JSON column"
             yield finding_at(ctx, "jsonb-hot-read", start, m.end("json"),
                              f"{what} ({m.group('json').strip()}). Postgres reads each row's whole document to get it.")
+
+
+# unbounded-select ----------------------------------------------------------------------------
+# A sorted list read (SELECT … FROM … ORDER BY) with no LIMIT, FETCH FIRST or keyset bound. A lookup by id, an
+# aggregate with no GROUP BY, and a SELECT nested in another statement (a subquery, INSERT … SELECT, a view) return
+# what their caller bounds.
+_SELECT = re.compile(r"\bselect\b", re.I)
+_SELECT_END = re.compile(r";|[\"'`]|\bselect\b|\bunion\b", re.I)
+_LIST_SHAPE = re.compile(r"\bfrom\s+[\w.\"]+[\s\S]*\border\s+by\b", re.I)
+_PAGE_BOUND = re.compile(
+    r"\blimit\b|\bfetch\s+(?:first|next)\b|\btop\s*\(?\s*\d|\bwhere\b[\s\S]*[<>]=?\s*(?:\$\d+|\?|:\w+|%s|%\(\w+\)s|@\w+)"
+    r"|\bwhere\b[\s\S]*\bid\s*(?:=|\bin\b)", re.I)
+_AGGREGATE_ONLY = re.compile(r"^\s*(?:distinct\s+)?(?:count|sum|avg|min|max|bool_and|bool_or|every)\s*\(", re.I)
+_GROUP_BY = re.compile(r"\bgroup\s+by\b", re.I)
+_NESTED = re.compile(r"(?:\(|\bas|\bfor|\binsert\s+into\s+[\w.\"]+(?:\s*\([^)]*\))?)\s*$", re.I)
+
+
+def _unbounded_select(ctx: FileContext):
+    view = ctx.src.view("code" if ctx.lang == "sql" else "string")
+    for m in _SELECT.finditer(view):
+        if _NESTED.search(view[max(0, m.start() - 80) : m.start()]):
+            continue
+        end = _SELECT_END.search(view, m.end())
+        stmt = view[m.end() : end.start() if end else len(view)]
+        if not _LIST_SHAPE.search(stmt) or _PAGE_BOUND.search(stmt):
+            continue
+        if _AGGREGATE_ONLY.match(stmt) and not _GROUP_BY.search(stmt):
+            continue
+        yield finding_at(ctx, "unbounded-select", m.start(), m.end(),
+                         "A sorted list query with no LIMIT or cursor. It returns every matching row, and that grows with the table.")
 
 
 # new-dependency ------------------------------------------------------------------------------
@@ -903,6 +981,30 @@ RULES: list[Rule] = [
         clean=('db.query("SELECT id FROM users");', 'const s = "select * of them";'),
     ),
     Rule(
+        id="unbounded-select", title="List query with no limit", severity="medium", category="perf", research="unbounded-query",
+        languages=("ts", "py", "c", "sql"),
+        check=_unbounded_select,
+        why="A list read with no LIMIT returns every row that matches. It is fast in development and slows down, or runs out of memory, as the table grows.",
+        fix="Add a LIMIT and page with a cursor (`WHERE created_at < $2 ORDER BY created_at DESC LIMIT $3`).",
+        bad="SELECT id, name FROM jobs WHERE org_id = $1 ORDER BY created_at DESC;",
+        good="SELECT id, name FROM jobs WHERE org_id = $1 ORDER BY created_at DESC LIMIT $2;",
+        example_lang="sql",
+        hits=(
+            ("db/jobs.sql", "SELECT id, name, created_at FROM jobs WHERE org_id = $1 ORDER BY created_at DESC;\n"),
+            'db.query("SELECT id, name FROM jobs WHERE org_id = $1 ORDER BY created_at DESC", [org]);',
+            ("src/jobs.py", 'rows = cur.execute(\n    """\n    SELECT id, name\n    FROM jobs\n    ORDER BY name\n    """\n)\n'),
+        ),
+        clean=(
+            ("db/jobs.sql", "SELECT id, name FROM jobs WHERE org_id = $1 ORDER BY created_at DESC LIMIT $2;\n"),
+            ("db/jobs.sql", "SELECT * FROM jobs WHERE id = $1;\n"),
+            ("db/jobs.sql", "SELECT count(*) FROM jobs WHERE org_id = $1;\n"),
+            ("db/jobs.sql", "SELECT id FROM jobs WHERE org_id = $1 AND created_at < $2 ORDER BY created_at DESC;\n"),
+            ("db/jobs.sql", "INSERT INTO archive (id) SELECT id FROM jobs ORDER BY id;\n"),
+            ("db/jobs.sql", "SELECT id FROM jobs WHERE org_id = $1;\n"),
+            'db.query("SELECT id FROM jobs ORDER BY id FETCH FIRST 10 ROWS ONLY");',
+        ),
+    ),
+    Rule(
         id="jsonb-hot-read", title="Filters on a key in a JSON column", severity="low", category="perf", research="jsonb-hot-read",
         languages=("ts", "py", "c", "sql"),
         check=_jsonb_filter,
@@ -1033,14 +1135,23 @@ RULES: list[Rule] = [
         id="hardcoded-secret", title="Secret in source", severity="high", category="security", research="hardcoded-secret",
         patterns=(
             P(r"\bAKIA[0-9A-Z]{16}\b|\bsk-(?:live|test|proj|ant)?-?[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{36}\b|\bxox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY|\bAIza[0-9A-Za-z_-]{35}\b|\bsk_live_[0-9a-zA-Z]{20,}", where="any"),
-            P(r"\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)\b[\"']?\s*[:=]\s*[\"'][^\"'\s]{8,}[\"']", where="any", flags=I,
-              unless=r"process\.env|os\.environ|getenv|example|changeme|placeholder|dummy|xxxx|<[^>]+>|\$\{|your[_-]"),
         ),
-        message="Looks like a real credential in source.",
+        check=_named_secret,
+        message=_SECRET_MESSAGE,
         why="Anything committed is copied to every clone, fork and CI log, and stays in history after you delete it.",
         fix="Revoke it now, then load it from a secret store or the environment.",
         bad='const apiKey = "sk-live-4f9a…";', good="const apiKey = config.apiKey;",
-        hits=('const k = "AKIAABCDEFGHIJKLMNOP";', 'password = "hunter2hunter2"'), clean=("const k = process.env.KEY;", 'password = "changeme-example"'),
+        hits=(
+            'const k = "AKIAABCDEFGHIJKLMNOP";', 'password = "hunter2hunter2"',
+            ("src/__tests__/client.test.ts", "const APP = { clientSecret: 'q8Zr2LmX7vNc4TpW9sKd' };"),
+            ("src/__tests__/client.test.ts", 'const k = "AKIAABCDEFGHIJKLMNOP";'),
+        ),
+        clean=(
+            "const k = process.env.KEY;", 'password = "changeme-example"',
+            ("src/__tests__/client.test.ts", "const APP = { clientId: 'fake-client-id', clientSecret: 'fake-client-secret-0123456789' };"),
+            ("src/__tests__/client.test.ts", "const SECRET = 'ticket-secret-for-tests';"),
+            ("src/__tests__/client.test.ts", "const TOKENS = { access_token: 'access-abc123def456', refresh_token: 'rotated-refresh-token-789' };"),
+        ),
     ),
     Rule(
         id="eval-call", title="eval", severity="high", category="security", research="eval-call",
@@ -1084,12 +1195,16 @@ RULES: list[Rule] = [
     Rule(
         id="html-injection", title="Raw HTML", severity="medium", category="security", research="html-injection",
         languages=("ts", "py", "text"),
-        patterns=(P(r"dangerouslySetInnerHTML|\.innerHTML\s*=|\.outerHTML\s*=|document\.write\(|insertAdjacentHTML\(|\bv-html\b|\bmark_safe\(|\|\s*safe\b|\bMarkup\(", where="any"),),
+        patterns=(P(r"dangerouslySetInnerHTML|\.innerHTML\s*=|\.outerHTML\s*=|document\.write\(|insertAdjacentHTML\(|\bv-html\b|\bmark_safe\(|\|\s*safe\b|\bMarkup\(", where="any",
+                    unless=_FIXED_HTML),),
         message="Inserts raw HTML ({match}). If any of it comes from a user, that's XSS.",
         why="Raw HTML bypasses the framework's escaping. One unescaped field is enough to run script in your users' sessions.",
         fix="Render text, or sanitize with a vetted library (DOMPurify) right at this spot.",
         bad="<div dangerouslySetInnerHTML={{ __html: comment.body }} />", good="<div>{comment.body}</div>",
-        hits=("el.innerHTML = html;", "<div dangerouslySetInnerHTML={{ __html: x }} />"), clean=("el.textContent = text;",),
+        hits=("el.innerHTML = html;", "<div dangerouslySetInnerHTML={{ __html: x }} />", "el.innerHTML = '<b>' + name + '</b>';",
+              "root.insertAdjacentHTML('beforeend', `<li>${item}</li>`);"),
+        clean=("el.textContent = text;", "root.insertAdjacentHTML('beforeend', '<div class=\"tile\"></div>');", "el.innerHTML = '';",
+               "document.write(`<p>ready</p>`);"),
     ),
     Rule(
         id="tls-off", title="TLS verification off", severity="high", category="security", research="tls-off",

@@ -138,7 +138,10 @@ def _many_params(ctx: FileContext):
         for fn in py_functions(tree):
             args = [a for a in fn.args.posonlyargs + fn.args.args if a.arg not in ("self", "cls")] + fn.args.kwonlyargs
             positional = [a for a in fn.args.posonlyargs + fn.args.args if a.arg not in ("self", "cls")]
-            if len(positional) > limit:
+            if len(positional) >= ctx.option("many-positional-params", "min_positional", 8):
+                yield _fn_finding(ctx, "many-positional-params", fn.lineno, fn.end_lineno, fn.name,
+                                  f"`{fn.name}` takes {len(positional)} positional parameters. Two of them swapped at a call site still run.")
+            elif len(positional) > limit:
                 yield _fn_finding(ctx, "many-params", fn.lineno, fn.end_lineno, fn.name,
                                   f"`{fn.name}` takes {len(args)} parameters, {len(positional)} positional. Callers have to remember their order.")
 
@@ -865,6 +868,15 @@ RULES: list[Rule] = [
         bad="function send(to, from, subject, body, cc, bcc, replyTo) {}", good="function send(msg: Message) {}",
         hits=("function f(a, b, c, d, e, g) {\n  return a;\n}\n", ("src/app.py", "def f(a, b, c, d, e, g):\n    return a\n")),
         clean=("function f({ a, b, c, d, e, g }) {\n  return a;\n}\n", ("src/app.py", "def f(a, *, b, c, d, e, g):\n    return a\n")),
+    ),
+    Rule(
+        id="many-positional-params", title="Eight or more positional parameters", severity="medium", category="design", research="many-params", languages=("py",),
+        check=_many_params,
+        why="With eight positional slots, a call reads as a row of bare values. Swap two of the same type and the code still runs, with the wrong numbers.",
+        fix="Put a `*` after the first one or two parameters so the rest must be passed by name, or group them in a dataclass.",
+        bad="def plan(a, b, c, d, e, f, g, h): ...", good="def plan(a, b, *, c, d, e, f, g, h): ...", example_lang="py",
+        hits=(("src/app.py", "def plan(a, b, c, d, e, f, g, h):\n    return a\n"),),
+        clean=(("src/app.py", "def plan(a, b, *, c, d, e, f, g, h):\n    return a\n"), ("src/app.py", "def plan(a, b, c, d, e, f):\n    return a\n")),
     ),
     Rule(
         id="long-file", title="Long file grew", severity="low", category="design", research="long-function", languages=("ts", "py", "c"),

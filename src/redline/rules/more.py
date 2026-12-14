@@ -20,6 +20,45 @@ def _doc_sprawl(ctx):
                 return
 
 
+# test-named-for-history, in a test's docstring or the comments next to it: a run id (`ab0311r2`), "as on s36 of the
+# march run", a ticket number or a review bot, where the text should say what the test checks.
+_TEST_START = re.compile(r"^\s*(?:async\s+)?def\s+test_\w*|^\s*(?:it|test)(?:\.\w+)?\(")
+_HISTORY_NOTE = re.compile(
+    r"\b[a-z]{1,4}\d{2,}r\d+\b"
+    r"|\bas (?:on|in|seen (?:on|in)) [a-z]+\d+ of (?:the )?[\w-]+(?: [\w-]+)? (?:run|video|trial|batch|job)\b"
+    r"|\b(?:issue|bug|ticket)\s*#\d+|\b(?:bugbot|greptile|coderabbit)\b|\breview round\s*\d+",
+    re.I,
+)
+_NOTE_LINES = 8
+
+
+def _prose_only(code_line: str) -> bool:
+    """True for a line that is all comment or string once the lexer blanks them (a docstring keeps its quotes)."""
+    return not code_line.strip("\"'` \t")
+
+
+def _test_history_note(ctx):
+    code = ctx.src.lines("code")
+    for i, line in enumerate(ctx.lines):
+        if not _TEST_START.match(code[i] if i < len(code) else line):
+            continue
+        near = []
+        j = i - 1
+        while j >= 0 and i - j <= _NOTE_LINES and ctx.lines[j].strip() and _prose_only(code[j]):
+            near.append(j)
+            j -= 1
+        j = i + 1
+        while j < len(ctx.lines) and j - i <= _NOTE_LINES and _prose_only(code[j]):
+            near.append(j)
+            j += 1
+        for k in sorted(near):
+            m = _HISTORY_NOTE.search(ctx.lines[k])
+            if m:
+                yield Finding("test-named-for-history", k + 1, [(m.start(), m.end())],
+                              f"The test's note points at a past run or report ({m.group(0)}), not the behavior it checks.")
+                break
+
+
 RULES: list[Rule] = [
     Rule(
         id="section-banner", title="Section banner comment", severity="low", category="slop", research="section-banner", languages=("ts", "py", "c"),
@@ -85,7 +124,7 @@ RULES: list[Rule] = [
         hits=("// workaround for now",), clean=("// workaround for https://github.com/x/y/issues/12", "// written to a temporary file, then renamed"),
     ),
     Rule(
-        id="match-error-message", title="Branches on error text", severity="medium", category="errors", research="match-error-by-message", languages=("ts", "py"),
+        id="match-error-message", title="Branches on error text", severity="medium", category="errors", research="match-error-by-message", scope="prod", languages=("ts", "py"),
         patterns=(P(r"\.message\.(?:includes|startsWith|endsWith|match|indexOf)\(|\.message\s*[!=]==?\s*[\"'`]", lang="ts"),
                   P(r"[\"'][^\"']+[\"']\s+(?:not\s+)?in\s+str\(\s*(?:e|err|exc|error|ex)\s*\)", where="any", lang="py")),
         message="Decides what to do by reading the error's message text.",
@@ -123,6 +162,29 @@ RULES: list[Rule] = [
         clean=("expect(() => parse(x)).toThrow(/empty/);", "expect(() => parse(x)).not.toThrow();"),
     ),
     Rule(
+        id="assert-error-text", title="Asserts on error text", severity="low", category="tests", research="assert-error-text", scope="test", languages=("ts", "py"),
+        patterns=(
+            P(r"\bassert\b.*\bstr\(\s*(?:\w+\.)*(?:e|err|error|exc|exception|ex|excinfo|exc_info|caught)(?:\.value)?\s*\)"
+              r"|\bassert\b.*\b(?:e|err|error|exc|exception|ex|excinfo|exc_info|caught)(?:\.value)?\.(?:message|args\s*\[)", lang="py"),
+            P(r"\bexpect\(\s*(?:[\w$]+\.)*(?:e|err|error|ex|exc|exception|caught|thrown)\??\.message\s*\)\s*(?:\.\s*not)?\s*\.\s*(?:toBe|toEqual|toStrictEqual|toContain|toMatch)\("
+              r"|\bassert\.(?:equal|strictEqual|deepEqual|deepStrictEqual|match|ok)\(\s*(?:[\w$]+\.)*(?:e|err|error|ex|exc|exception|caught|thrown)\??\.message\b", lang="ts"),
+        ),
+        message="The test checks the error's message text ({match}). It breaks when the wording changes, while the behavior stays the same.",
+        why="Messages are written for people and get reworded. A test pinned to the text fails on a copy edit and says nothing about what the code did.",
+        fix="Assert the error's type or code: `pytest.raises(MissingIndex)`, `expect(err).toBeInstanceOf(NotFound)`, `err.code`.",
+        bad='expect(err.message).toContain("could not open");', good="expect(err).toBeInstanceOf(NotFound);",
+        hits=(
+            ("src/open.test.ts", 'it("fails", () => {\n  expect(err.message).toContain("could not open");\n});\n'),
+            ("tests/test_run.py", 'def test_run():\n    with pytest.raises(RuntimeError) as e:\n        run()\n    assert str(e.value).startswith("exit 1:")\n'),
+            ("tests/test_run.py", 'def test_run():\n    assert "no index.json" in str(err)\n'),
+        ),
+        clean=(
+            ("src/open.test.ts", "it(\"fails\", () => {\n  expect(err).toBeInstanceOf(NotFound);\n});\n"),
+            ("tests/test_run.py", "def test_run():\n    with pytest.raises(MissingIndex):\n        run()\n"),
+            ("tests/test_run.py", "def test_run():\n    assert str(path).endswith('.json')\n"),
+        ),
+    ),
+    Rule(
         id="exit-in-test", title="Exits from a test", severity="high", category="tests", research="early-exit-in-tests", scope="test", languages=("ts", "py"),
         patterns=(P(r"\b(?:process\.exit|sys\.exit|os\._exit)\(\s*0?\s*\)"),),
         message="`{match}` ends the test run early, with a passing exit code.",
@@ -133,6 +195,7 @@ RULES: list[Rule] = [
     ),
     Rule(
         id="test-named-for-history", title="Test named after a ticket", severity="low", category="tests", research="test-named-for-history", scope="test", languages=("ts", "py"),
+        check=_test_history_note,
         patterns=(
             P(r"\b(?:it|test|describe)\(\s*[\"'`][^\"'`]*\b(?:round\s*\d+|review\s+fix(?:es)?|(?:issue|bug|ticket|pr)\s*#?\d+|(?!(?:utf|iso|sha|rfc|aes|rsa|tls|http|md|es|pcm|mp)-)[A-Z]{2,}-\d+)\b|\bdef\s+test_\w*(?:round_?\d+|review_fix|(?:issue|bug|ticket|pr)_?\d+)", where="any", flags=I),
             P(r"\b(?:it|test|describe)\(\s*[\"'`][^\"'`]*\((?:[^()\"'`]*\b(?:bugbot|greptile|coderabbit|copilot|code review|review)\b|[^()\"'`]*\b\d{4}-\d{2}-\d{2}\b)[^()\"'`]*\)\s*[\"'`]", where="any", flags=I),
@@ -145,9 +208,14 @@ RULES: list[Rule] = [
             'it("fixes bug 1234", () => { expect(1).toBe(1); });',
             "it('keeps the line when the tab is muted (Bugbot, 2026-12-09)', () => { expect(1).toBe(1); });",
             "it('drops a stale partial (code review, 2026-12-11)', () => { expect(1).toBe(1); });",
+            ("tests/test_seam.py", 'def test_holds():\n    """Reproduces s03 of ab0311r2, where the seam slipped."""\n    assert hold(seam)\n'),
+            ("tests/test_seam.py", "# as on s36 of the spring video\ndef test_holds():\n    assert hold(seam)\n"),
+            ("src/seam.test.ts", "it('holds the seam', () => {\n  // as on s12 of the demo run\n  expect(hold(seam)).toBe(true);\n});\n"),
         ),
         clean=(
             'it("rejects an empty name", () => { expect(1).toBe(1); });',
+            ("tests/test_seam.py", 'def test_holds():\n    """A seam that slips 2 px between frames is held."""\n    assert hold(seam)\n'),
+            ("tests/test_seam.py", "# Frames come from the fixture clip, 24 fps.\ndef test_holds():\n    assert hold(seam)\n"),
             "it('reads a binary frame as UTF-8 text, as the vendor samples read every frame', () => { expect(1).toBe(1); });",
             "it('keeps the caption (the last final) on screen', () => { expect(1).toBe(1); });",
         ),
