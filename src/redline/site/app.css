@@ -662,8 +662,10 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 :root[data-size="s"] { --code: 12px; --row: 20px; }
 :root[data-size="l"] { --code: 14.5px; --row: 24px; }
 :root[data-size="xl"] { --code: 16px; --row: 26px; }
+/* The doc is held at its longest line so code scrolls sideways; wrapped, it fits the pane and the lines break instead. */
+:root[data-wrap] .doc { min-width: 0; }
 :root[data-wrap] .c { white-space: pre-wrap; overflow-wrap: anywhere; }
-.dpop { position: fixed; z-index: 40; width: 300px; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 14px; display: none; gap: 2px; border-radius: 12px; background: var(--raise); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 18px 40px -12px rgba(0, 0, 0, .3); font-size: 12.5px; }
+.dpop { position: fixed; z-index: 40; width: min(348px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: hidden auto; overscroll-behavior: contain; padding: 12px 14px 14px; display: none; gap: 2px; border-radius: 12px; background: var(--raise); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 18px 40px -12px rgba(0, 0, 0, .3); font-size: 12.5px; }
 .dpop.on { display: grid; animation: dpop 140ms var(--out); }
 @keyframes dpop { from { opacity: 0; transform: translateY(4px); } }
 .dp-h { font-weight: 650; font-size: 13px; padding-bottom: 6px; }

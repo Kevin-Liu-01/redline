@@ -406,6 +406,7 @@ function renderSide() {
   const side = $("#side");
   const name = M.title === "redline" ? WORDMARK : esc(M.title);
   let h = `<div class="brand">${M.home ? `<a class="mark" href="${esc(M.home)}" aria-label="redline home">${LOGO}${name}</a>` : `<span class="mark">${LOGO}${name}</span>`}
+    <button class="ibtn" data-act="skin" data-tip="Skin: ${skinName()}" data-key="s" aria-label="Next skin, now ${skinName()}">${icon("palette")}</button>
     <button class="ibtn" data-act="theme" data-tip="Theme" data-key="t" aria-label="Toggle theme">${icon(isDark() ? "sun" : "moon")}</button></div>
     <div class="tabs" role="tablist" data-seg="tab"><i class="seg-hl"></i><button class="tab ${S.tab === "changes" ? "on" : ""}" data-act="tab" data-tab="changes" role="tab">${icon("git-pull-request", "sm")}Changes</button>
     <button class="tab ${S.tab === "rules" ? "on" : ""}" data-act="tab" data-tab="rules" role="tab">${icon("list-checks", "sm")}Rules</button></div>`;
@@ -435,7 +436,7 @@ function renderSide() {
   }
   h += `<div class="side-foot">${M.home ? `<a class="sf-new" href="${esc(M.home)}">${icon("plus")}New review</a>` : ""}${HOST ? `<button class="sf-new sf-add" data-act="add">${icon("plus")}Add repository</button>` : ""}
     <div class="sf-row"><button class="sf-keys sf-set ${dispOpen() ? "on" : ""}" data-act="display" aria-label="Settings" aria-expanded="${dispOpen()}">${icon("gear-six")}Settings<kbd>a</kbd></button>
-      <button class="sf-keys" data-act="keys" data-tip="Shortcuts" data-key="?" aria-label="Keyboard shortcuts">${icon("keyboard")}</button><span class="sf-ver">v${esc(M.version)} · ${esc(M.built)}</span></div></div>`;
+      <button class="sf-keys" data-act="keys" data-tip="Shortcuts" data-key="?" aria-label="Keyboard shortcuts">${icon("keyboard")}</button><span class="sf-ver">v${esc(M.version)}${M.built && M.built !== "demo" ? ` · ${esc(M.built)}` : ""}</span></div></div>`;
   side.innerHTML = h;
   slideSegs(side);
 }
@@ -543,7 +544,8 @@ function toggleDisplay(open = !dispOpen()) {
     const shown = b && b.width > 0 && b.left >= 0 && b.right <= innerWidth;
     pop.style.top = "auto";
     pop.style.bottom = `${shown ? innerHeight - b.top + 8 : 12}px`;
-    pop.style.left = `${shown ? Math.max(12, Math.min(innerWidth - 312, b.left)) : 12}px`;
+    pop.style.maxHeight = `${(shown ? b.top - 8 : innerHeight - 12) - 12}px`;
+    pop.style.left = `${shown ? Math.max(12, Math.min(innerWidth - 360, b.left)) : 12}px`;
   }
   pop.classList.toggle("on", open);
   document.querySelectorAll(".side [data-act=display]").forEach((x) => { x.classList.toggle("on", open); x.setAttribute("aria-expanded", open); });
