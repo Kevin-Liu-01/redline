@@ -406,7 +406,6 @@ function renderSide() {
   const side = $("#side");
   const name = M.title === "redline" ? WORDMARK : esc(M.title);
   let h = `<div class="brand">${M.home ? `<a class="mark" href="${esc(M.home)}" aria-label="redline home">${LOGO}${name}</a>` : `<span class="mark">${LOGO}${name}</span>`}
-    <button class="ibtn" data-act="skin" data-tip="Skin: ${skinName()}" data-key="s" aria-label="Next skin, now ${skinName()}">${icon("palette")}</button>
     <button class="ibtn" data-act="theme" data-tip="Theme" data-key="t" aria-label="Toggle theme">${icon(isDark() ? "sun" : "moon")}</button></div>
     <div class="tabs" role="tablist" data-seg="tab"><i class="seg-hl"></i><button class="tab ${S.tab === "changes" ? "on" : ""}" data-act="tab" data-tab="changes" role="tab">${icon("git-pull-request", "sm")}Changes</button>
     <button class="tab ${S.tab === "rules" ? "on" : ""}" data-act="tab" data-tab="rules" role="tab">${icon("list-checks", "sm")}Rules</button></div>`;
@@ -435,7 +434,8 @@ function renderSide() {
     h += `</div>`;
   }
   h += `<div class="side-foot">${M.home ? `<a class="sf-new" href="${esc(M.home)}">${icon("plus")}New review</a>` : ""}${HOST ? `<button class="sf-new sf-add" data-act="add">${icon("plus")}Add repository</button>` : ""}
-    <div class="sf-row"><button class="sf-keys" data-act="keys" aria-label="Keyboard shortcuts">${icon("keyboard")}Shortcuts<kbd>?</kbd></button><span class="sf-ver">v${esc(M.version)} · ${esc(M.built)}</span></div></div>`;
+    <div class="sf-row"><button class="sf-keys sf-set ${dispOpen() ? "on" : ""}" data-act="display" aria-label="Settings" aria-expanded="${dispOpen()}">${icon("gear-six")}Settings<kbd>a</kbd></button>
+      <button class="sf-keys" data-act="keys" data-tip="Shortcuts" data-key="?" aria-label="Keyboard shortcuts">${icon("keyboard")}</button><span class="sf-ver">v${esc(M.version)} · ${esc(M.built)}</span></div></div>`;
   side.innerHTML = h;
   slideSegs(side);
 }
@@ -479,7 +479,7 @@ function renderBar() {
         <button class="${S.view === "split" ? "on" : ""}" data-act="view" data-v="split" data-tip="Side by side" data-key="v">${icon("columns", "sm")}<span class="lbl-wide">Split</span></button>
         <button class="${S.view === "changes" ? "on" : ""}" data-act="view" data-v="changes" data-tip="Changes only" data-key="v">${icon("rows", "sm")}<span class="lbl-wide">Diff</span></button>
       </div>
-      <button class="ibtn aa ${dispOpen() ? "on" : ""}" data-act="display" data-tip="Display" data-key="a" aria-label="Display options" aria-expanded="${dispOpen()}">Aa</button>
+      <button class="ibtn ${DISPLAY.wrap ? "on" : ""}" data-act="wrap" data-tip="Wrap long lines" data-key="w" aria-label="Wrap long lines" aria-pressed="${DISPLAY.wrap}">${icon("arrow-elbow-down-left")}</button>
       <button class="ibtn ${S.comments ? "on" : ""}" data-act="comments" data-tip="Comments" data-key="c" aria-label="Toggle inline comments" aria-pressed="${S.comments}">${icon("chat-circle-text")}</button>
       <button class="ibtn ${dn ? "on" : ""}" data-act="review" data-id="${esc(it.id)}" data-tip="Reviewed" data-key="x" aria-label="Mark reviewed" aria-pressed="${dn}">${icon(dn ? "check-circle" : "circle")}</button>
       <button class="btn" data-act="panel" data-tip="Findings" data-key="f" aria-pressed="${panelOpen()}"><span class="sev high"></span><span class="num pos">${posText(n)}</span></button>
@@ -490,7 +490,8 @@ function renderBar() {
 }
 function panelOpen() { return narrow() ? document.getElementById("app").classList.contains("panel-open") : S.panel; }
 
-/* Display options (the Aa menu): row colors, syntax, text size and wrapping, applied as attributes on the root. */
+/* Settings (the gear at the foot of the sidebar): theme and skin, then display options (row colors, syntax, text size,
+   wrapping, faces), applied as attributes on the root. */
 const DISPLAY_DEFAULT = { add: "green", flag: "red", syntax: "on", rows: "striped", size: "m", wrap: false, fontHead: "redline", fontText: "katagami", fontCode: "katagami" };
 const DISPLAY = { ...DISPLAY_DEFAULT, ...store.get("display", {}) };
 const SWATCH = { green: "var(--add-rail)", blue: "#3b82f6", amber: "#e0a106", red: "var(--red)", orange: "#f08a24", violet: "#8b5cf6" };
@@ -516,7 +517,11 @@ function displayHTML() {
   const sw = (k, list) => `<div class="sw" role="radiogroup">${list.map((v) => `<button class="${DISPLAY[k] === v ? "on" : ""}" data-act="dset" data-k="${k}" data-v="${v}" role="radio" aria-checked="${DISPLAY[k] === v}" aria-label="${v === "none" ? "No color" : v}" data-tip="${v === "none" ? "No color" : v[0].toUpperCase() + v.slice(1)}" style="--sw:${SWATCH[v] || "transparent"}"></button>`).join("")}</div>`;
   const seg = (k, list) => `<div class="seg mini">${list.map(([v, label]) => `<button class="${String(DISPLAY[k]) === String(v) ? "on" : ""}" data-act="dset" data-k="${k}" data-v="${v}">${label}</button>`).join("")}</div>`;
   const plain = DISPLAY.add === "none" && DISPLAY.flag === "none" && DISPLAY.syntax === "off" && DISPLAY.rows === "plain";
-  return `<div class="dp-h">Display</div>
+  const pick = (act, cur, list) => `<div class="seg mini">${list.map(([v, label]) => `<button class="${cur === v ? "on" : ""}" data-act="${act}" data-v="${v}">${label}</button>`).join("")}</div>`;
+  return `<div class="dp-h">Settings</div>
+    <div class="dp-row"><span>Theme</span>${pick("dtheme", isDark() ? "dark" : "light", [["light", "Light"], ["dark", "Dark"]])}</div>
+    <div class="dp-row"><span>Skin</span>${pick("dskin", skinName(), SKINS.map((k) => [k, k[0].toUpperCase() + k.slice(1)]))}</div>
+    <div class="dp-sub">Display</div>
     <div class="dp-row"><span>Added lines</span>${sw("add", ["green", "blue", "amber", "none"])}</div>
     <div class="dp-row"><span>Flagged lines</span>${sw("flag", ["red", "orange", "violet", "none"])}</div>
     <div class="dp-row"><span>Syntax</span>${seg("syntax", [["on", "Colored"], ["off", "Plain"]])}</div>
@@ -528,23 +533,27 @@ function displayHTML() {
     <div class="dp-row"><span>Code</span>${seg("fontCode", [["katagami", "Katagami"], ["geist", "Geist"], ["plex", "Plex"], ["paper", "Paper"]])}</div>
     <div class="dp-foot"><button class="btn ${plain ? "on" : ""}" data-act="dplain">Just the code</button><button class="btn" data-act="dreset">Reset</button></div>`;
 }
+/* It opens up from the Settings button; with the sidebar hidden, from the bottom left corner. */
 function toggleDisplay(open = !dispOpen()) {
   let pop = document.getElementById("display");
-  if (!pop) { pop = document.createElement("div"); pop.id = "display"; pop.className = "dpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Display"); document.body.appendChild(pop); }
+  if (!pop) { pop = document.createElement("div"); pop.id = "display"; pop.className = "dpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Settings"); document.body.appendChild(pop); }
   if (open) {
     pop.innerHTML = displayHTML();
-    const b = document.querySelector(".bar [data-act=display]")?.getBoundingClientRect();
-    if (b) { pop.style.top = `${b.bottom + 8}px`; pop.style.left = `${Math.max(12, Math.min(innerWidth - 312, b.right - 300))}px`; }
+    const b = document.querySelector(".side [data-act=display]")?.getBoundingClientRect();
+    const shown = b && b.width > 0 && b.left >= 0 && b.right <= innerWidth;
+    pop.style.top = "auto";
+    pop.style.bottom = `${shown ? innerHeight - b.top + 8 : 12}px`;
+    pop.style.left = `${shown ? Math.max(12, Math.min(innerWidth - 312, b.left)) : 12}px`;
   }
   pop.classList.toggle("on", open);
-  document.querySelector(".bar [data-act=display]")?.classList.toggle("on", open);
+  document.querySelectorAll(".side [data-act=display]").forEach((x) => { x.classList.toggle("on", open); x.setAttribute("aria-expanded", open); });
 }
 function setDisplay(next) {
   Object.assign(DISPLAY, next);
   store.set("display", DISPLAY);
   restyle(applyDisplay);
   if (dispOpen()) document.getElementById("display").innerHTML = displayHTML();
-  drawRail();
+  renderBar(); drawRail();
 }
 
 /* Where the reader is: the current flag, else the first line showing at the top of the scroller. */
@@ -1055,7 +1064,7 @@ function toast(msg, undo = null) {
 function armToast(ms) { clearTimeout(toast.t); toast.t = setTimeout(() => { $("#toast").classList.remove("on"); undoFn = null; }, ms); }
 function keysHelp() {
   const m = $("#modal");
-  const keys = [["j / k", "Next / previous finding"], ["n / p", "Next / previous change"], ["v", "Whole, split, diff"], ["c", "Inline comments"], ["a", "Display: colors, size, wrap"], ["f", "Findings panel"],
+  const keys = [["j / k", "Next / previous finding"], ["n / p", "Next / previous change"], ["v", "Whole, split, diff"], ["c", "Inline comments"], ["a", "Settings: theme, skin, display"], ["w", "Wrap long lines"], ["f", "Findings panel"],
     ["o", "Existing flags"], ["x", "Mark reviewed"], ["d", "Dismiss current finding"], ["e", "Export"], ...(HOST ? [["g", "Commit"]] : []), ["r", "Rules view"], ["t", "Theme"], ["s", "Skin"], ["Esc", "Close"]];
   m.innerHTML = `<div class="modal-h"><h2>Keyboard</h2><button class="ibtn" data-act="close" aria-label="Close">${icon("x")}</button></div>
     <div class="modal-b"><div class="keys">${keys.map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join("")}</div></div><div class="modal-f"></div>`;
@@ -1075,13 +1084,15 @@ function restyle(apply) {
   slideSegs(document, true); // The mono skin sets the text in the code face, which is wider: the pills must fit the new labels.
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("restyling")));
 }
-function cycleSkin() {
-  const next = SKINS[(SKINS.indexOf(skinName()) + 1) % SKINS.length];
+function setSkin(next) {
   restyle(() => { if (next === "plain") delete document.documentElement.dataset.skin; else document.documentElement.dataset.skin = next; });
-  store.set("skin", next); renderSide(); drawRail(); toast(`Skin: ${next}`);
+  store.set("skin", next); renderSide(); drawRail(); refreshSettings();
 }
+function cycleSkin() { const next = SKINS[(SKINS.indexOf(skinName()) + 1) % SKINS.length]; setSkin(next); toast(`Skin: ${next}`); }
 function isDark() { const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
-function toggleTheme() { const next = isDark() ? "light" : "dark"; restyle(() => { document.documentElement.dataset.theme = next; }); store.set("theme", next); renderSide(); drawRail(); }
+function setTheme(next) { restyle(() => { document.documentElement.dataset.theme = next; }); store.set("theme", next); renderSide(); drawRail(); refreshSettings(); }
+function toggleTheme() { setTheme(isDark() ? "light" : "dark"); }
+function refreshSettings() { if (dispOpen()) document.getElementById("display").innerHTML = displayHTML(); }
 
 /* ---------------------------------------------------------------------------------------------------------------
    Feel. One easing family (a critically damped spring and a strong ease-out, in app.css), and four habits:
@@ -1418,7 +1429,7 @@ for (const id of ["side", "panel"]) { const el = document.getElementById(id); el
 
 /* Events */
 document.addEventListener("click", async (e) => {
-  if (dispOpen() && !e.target.closest("#display, .bar [data-act=display]")) toggleDisplay(false);
+  if (dispOpen() && !e.target.closest("#display, [data-act=display]")) toggleDisplay(false);
   const t = e.target.closest("[data-act]");
   if (!t) return;
   const act = t.dataset.act;
@@ -1476,6 +1487,9 @@ document.addEventListener("click", async (e) => {
     case "display": e.stopPropagation(); toggleDisplay(); break;
     case "retry": delete FAILED[t.dataset.id]; renderDoc(); break;
     case "dset": { const k = t.dataset.k, v = t.dataset.v; setDisplay({ [k]: k === "wrap" ? v === "true" : v }); break; }
+    case "dtheme": setTheme(t.dataset.v); break;
+    case "dskin": setSkin(t.dataset.v); break;
+    case "wrap": setDisplay({ wrap: !DISPLAY.wrap }); break;
     case "dplain": setDisplay({ add: "none", flag: "none", syntax: "off", rows: "plain" }); break;
     case "dreset": setDisplay({ ...DISPLAY_DEFAULT }); break;
     case "gh-here": { const u = await githubLink(here()); if (u) openURL(u); break; }
@@ -1631,7 +1645,7 @@ document.addEventListener("keydown", (e) => {
     o: () => { S.showOld = !S.showOld; save(); render(); },
     x: () => document.querySelector(".bar [data-act=review]")?.click(),
     d: () => { if (S.cur) { S.dismissing = S.cur; rerenderNote(S.cur); document.querySelector(".dismiss-form input")?.focus(); } },
-    a: () => toggleDisplay(), e: openExport, r: () => { S.tab = S.tab === "rules" ? "changes" : "rules"; S.focusRule = null; render(); }, t: toggleTheme, s: cycleSkin, "?": keysHelp,
+    a: () => toggleDisplay(), w: () => setDisplay({ wrap: !DISPLAY.wrap }), e: openExport, r: () => { S.tab = S.tab === "rules" ? "changes" : "rules"; S.focusRule = null; render(); }, t: toggleTheme, s: cycleSkin, "?": keysHelp,
     g: () => document.querySelector(".bar [data-act=commit]")?.click(),
   };
   if (acts[k]) { e.preventDefault(); acts[k](); }

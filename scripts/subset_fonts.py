@@ -1,5 +1,5 @@
 """Subset Katagami Sans and Mono to Latin and code symbols as variable WOFF2 files for the site, and the faces a
-reader can switch to in the viewer's Display menu.
+reader can switch to in the viewer's Settings.
 
 Run: python scripts/subset_fonts.py /path/to/Katagami
      python scripts/subset_fonts.py --extra /path/to/sources   (a folder holding the EXTRA files and their *-OFL.txt)

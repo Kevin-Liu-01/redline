@@ -122,7 +122,9 @@ a.mark:hover .wm-dot { transform: rotate(-28deg) translateY(-1.5px); }
 .sf-new .icon { width: 14px; height: 14px; }
 .sf-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .sf-keys { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 8px; border-radius: 7px; color: var(--ink-2); font-size: 12.5px; transition: background var(--fast), color var(--fast); }
-.sf-keys:hover { background: var(--hover); color: var(--ink); }
+.sf-keys:hover, .sf-keys.on { background: var(--hover); color: var(--ink); }
+.sf-keys .icon { width: 16px; height: 16px; }
+.sf-set { font-weight: 560; color: var(--ink); }
 .sf-keys kbd { font: 500 11px var(--mono); line-height: 17px; padding: 0 5px; border: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-3); }
 .sf-ver { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; font: 11.5px var(--mono); color: var(--ink-3); }
 
@@ -521,8 +523,8 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 @media (hover: none) { .peek, .tip { display: none; } }
 
 /* ===================================================================================================================
-   Skins. The default is the plain reviewer above. A skin sets data-skin on <html> and only overrides; pick one with
-   the palette button, or ?skin=comic|mono in the URL. Theme (light/dark) and skin are independent.
+   Skins. The default is the plain reviewer above. A skin sets data-skin on <html> and only overrides; pick one in
+   Settings, or ?skin=comic|mono in the URL. Theme (light/dark) and skin are independent.
    =================================================================================================================== */
 :root[data-skin="comic"] { --paper: #e6e1d5; --sheet: #fbfaf6; --cap: #161514; --cap-ink: #fbfaf6; --chip: #ece8de; --balloon: #ffffff; --balloon-ink: #161514; --balloon-ink-2: #5d5953; --balloon-ink-3: #8d887f; --balloon-line: rgba(22, 21, 20, .14); --balloon-tone: #f1eee6; --balloon-edge: #161514; }
 @media (prefers-color-scheme: dark) { :root[data-skin="comic"]:not([data-theme="light"]) { --paper: #0a0a09; --sheet: #1b1a18; --cap: #efe9dc; --cap-ink: #121211; --chip: #2a2825; --balloon: #efe9dc; --balloon-ink: #161514; --balloon-ink-2: #4f4b45; --balloon-ink-3: #7e796f; --balloon-line: rgba(22, 21, 20, .16); --balloon-tone: #e2dac8; --balloon-edge: #efe9dc; } }
@@ -629,9 +631,6 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 :root[data-skin="mono"] .note { background: none; box-shadow: inset 0 0 0 1px var(--line); border-radius: 0; }
 :root[data-skin="mono"] .note.high { box-shadow: inset 0 0 0 1px var(--red); }
 :root[data-skin="mono"] .note::before { display: none; }
-:root[data-skin="mono"] :is(.c, .src) :is(.k, .s, .n, .bi, .f, .t, .d, .v, .tg, .at, .key) { color: inherit; }
-:root[data-skin="mono"] :is(.c, .src) .k { font-weight: 700; }
-:root[data-skin="mono"] :is(.c, .src) .cm { font-style: normal; }
 
 /* Feel, per skin */
 :root[data-skin="comic"] .seg-hl { background: var(--cap); box-shadow: none; border-radius: 3px; }
@@ -651,7 +650,7 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 :root[data-skin="comic"] .side-foot { background: var(--sheet); box-shadow: none; }
 :root[data-skin="comic"] .sf-new { border-radius: 0; background: var(--cap); color: var(--cap-ink); clip-path: polygon(0 3px, 100% 0, 100% 100%, 0 100%); }
 :root[data-skin="mono"] .sf-new { border-radius: 0; }
-/* Display options (the Aa menu). Each is an attribute on the root, so the defaults need no rules. */
+/* Display options (in Settings). Each is an attribute on the root, so the defaults need no rules. */
 :root[data-add="blue"] { --add-row: color-mix(in srgb, #3b82f6 13%, transparent); --add-ln: color-mix(in srgb, #3b82f6 75%, var(--ink)); }
 :root[data-add="amber"] { --add-row: color-mix(in srgb, #e0a106 15%, transparent); --add-ln: color-mix(in srgb, #e0a106 70%, var(--ink)); }
 :root[data-add="none"] { --add-row: transparent; --add-ln: var(--ink-3); }
@@ -664,11 +663,11 @@ textarea.out { width: 100%; height: 46vh; resize: vertical; padding: 12px; borde
 :root[data-size="l"] { --code: 14.5px; --row: 24px; }
 :root[data-size="xl"] { --code: 16px; --row: 26px; }
 :root[data-wrap] .c { white-space: pre-wrap; overflow-wrap: anywhere; }
-.ibtn.aa { font: 650 13px/1 var(--sans); letter-spacing: -.02em; }
-.dpop { position: fixed; z-index: 40; width: 300px; padding: 12px 14px 14px; display: none; gap: 2px; border-radius: 12px; background: var(--raise); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 18px 40px -12px rgba(0, 0, 0, .3); font-size: 12.5px; }
+.dpop { position: fixed; z-index: 40; width: 300px; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 14px; display: none; gap: 2px; border-radius: 12px; background: var(--raise); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 18px 40px -12px rgba(0, 0, 0, .3); font-size: 12.5px; }
 .dpop.on { display: grid; animation: dpop 140ms var(--out); }
-@keyframes dpop { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes dpop { from { opacity: 0; transform: translateY(4px); } }
 .dp-h { font-weight: 650; font-size: 13px; padding-bottom: 6px; }
+.dp-sub { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); font-weight: 600; font-size: 11.5px; color: var(--ink-3); }
 .dp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; color: var(--ink-2); }
 .sw { display: flex; gap: 6px; }
 .sw button { width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; background: var(--sw); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); cursor: pointer; transition: transform var(--fast); }

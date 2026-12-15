@@ -129,7 +129,7 @@ export default function Docs() {
 
       <Panel id="keys" title="Keyboard" span={5}>
         <ul className="keys">
-          {[["j / k", "Next or previous finding"], ["n / p", "Next or previous change"], ["v", "Whole, split, diff"], ["c", "Inline comments on or off"], ["f", "Findings panel"],
+          {[["j / k", "Next or previous finding"], ["n / p", "Next or previous change"], ["v", "Whole, split, diff"], ["c", "Inline comments on or off"], ["a", "Settings: theme, skin, display"], ["w", "Wrap long lines"], ["f", "Findings panel"],
             ["o", "Show flags on untouched lines"], ["x", "Mark the change reviewed"], ["d", "Dismiss the current finding"], ["e", "Export"], ["r", "Rules view"], ["t", "Theme, light or dark"], ["s", "Skin: plain, comic or mono, or ?skin= in the URL"], ["?", "All keys"]]
             .map(([k, v]) => <li key={k}><kbd>{k}</kbd><span>{v}</span></li>)}
         </ul>
