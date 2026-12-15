@@ -836,6 +836,58 @@ def _effect_rules(ctx: FileContext):
             yield finding_at(ctx, "derived-state-effect", m.start(), m.end() - 1, "This effect only copies values into state. Compute them during render instead.", last)
 
 
+_COMPONENT = re.compile(r"\bfunction\s+([A-Z][\w$]*)\s*\(|\b(?:const|let)\s+([A-Z][\w$]*)\s*(?::[^=;]+)?=\s*(?:async\s*)?\(")
+_RETURNS_JSX = re.compile(r"\breturn\s*\(?\s*<[A-Za-z>]")
+_LET = re.compile(r"let\s+([A-Za-z_$][\w$]*)")
+
+
+def _component_bodies(code: str):
+    """(name, body start, body end) for each function or arrow component whose body returns JSX."""
+    for m in _COMPONENT.finditer(code):
+        i = _skip(code, match_close(code, m.end() - 1))
+        if m.group(2):
+            if not code.startswith("=>", i):
+                continue
+            i = _skip(code, i + 2)
+        if i < len(code) and code[i] == "{":
+            end = match_close(code, i) - 1
+            if _RETURNS_JSX.search(code, i, end):
+                yield m.group(1) or m.group(2), i + 1, end
+
+
+def _skip(code: str, i: int) -> int:
+    while i < len(code) and code[i] in " \t\r\n":
+        i += 1
+    if code.startswith(":", i):
+        while i < len(code) and code[i] not in "{=":
+            i += 1
+    return i
+
+
+def _component_let(ctx: FileContext):
+    """A `let` at the top of a component body that is reassigned later: by branches, loops or a handler."""
+    if ctx.lang != "ts":
+        return
+    code = ctx.src.code
+    for name, start, end in _component_bodies(code):
+        depth = 0
+        for i in range(start, end):
+            ch = code[i]
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+            elif depth == 0 and code.startswith("let", i) and not (code[i - 1].isalnum() or code[i - 1] in "_$"):
+                m = _LET.match(code, i)
+                if not m:
+                    continue
+                var = re.escape(m.group(1))
+                write = re.compile(rf"(?<![\w$.]){var}\s*(?:[-+*/%]|\*\*|\?\?|\|\||&&)?=(?![=>])|(?<![\w$.]){var}\s*(?:\+\+|--)|(?:\+\+|--)\s*{var}(?![\w$])")
+                if write.search(code, m.end(), end):
+                    yield finding_at(ctx, "component-let", m.start(), m.end(),
+                                     f"`{m.group(1)}` is a `let` in the body of `{name}` and is reassigned below. Each render starts it over, so the branches and handlers that set it hide state bugs.")
+
+
 RULES: list[Rule] = [
     Rule(
         id="long-function", title="Long function", severity="medium", category="design", research="long-function", languages=("ts", "py"),
@@ -1128,6 +1180,26 @@ RULES: list[Rule] = [
         fix="Compute the value during render (`const full = first + ' ' + last`), with `useMemo` if it's expensive.",
         bad="useEffect(() => {\n  setFull(first + ' ' + last);\n}, [first, last]);", good="const full = first + ' ' + last;",
         hits=("useEffect(() => {\n  setFull(a + b);\n}, [a, b]);\n",), clean=("const full = a + b;\n",),
+    ),
+    Rule(
+        id="component-let", title="Reassigned let in a component", severity="medium", category="react", research="component-let", languages=("ts",),
+        check=_component_let,
+        why="A component runs top to bottom on every render, so a `let` there starts over each time. Values built by reassigning it in branches are hard to follow, and writes from handlers are lost on the next render.",
+        fix="Compute the value with `const` and one expression or a small helper. Keep values that must survive a render in state or a ref.",
+        bad="function Badge({ status }) {\n  let label = 'Unknown';\n  if (status === 'ok') label = 'Healthy';\n  else if (status === 'warn') label = 'Degraded';\n  return <span>{label}</span>;\n}",
+        good="const LABELS = { ok: 'Healthy', warn: 'Degraded' };\n\nfunction Badge({ status }) {\n  return <span>{LABELS[status] ?? 'Unknown'}</span>;\n}",
+        hits=(
+            ("src/badge.tsx", "export function Badge({ status }) {\n  let label = 'Unknown';\n  if (status === 'ok') label = 'Healthy';\n  else if (status === 'warn') label = 'Degraded';\n  return <span>{label}</span>;\n}\n"),
+            ("src/counter.tsx", "const Counter = () => {\n  let count = 0;\n  return <button onClick={() => count++}>{count}</button>;\n};\n"),
+            ("src/list.tsx", "export const List = ({ items }: Props) => {\n  let total = 0;\n  for (const item of items) {\n    total += item.price;\n  }\n  return <p>{total}</p>;\n};\n"),
+        ),
+        clean=(
+            ("src/badge.tsx", "export function Badge({ status }) {\n  const label = status === 'ok' ? 'Healthy' : 'Unknown';\n  return <span>{label}</span>;\n}\n"),
+            ("src/form.tsx", "export function Form() {\n  function onSubmit() {\n    let tries = 0;\n    tries++;\n    send(tries);\n  }\n  return <form onSubmit={onSubmit} />;\n}\n"),
+            ("src/total.ts", "export function total(xs) {\n  let t = 0;\n  for (const x of xs) t += x;\n  return t;\n}\n"),
+            ("src/view.tsx", "export function View({ rows }) {\n  let shown = rows.slice(0, 5);\n  return <ul>{shown.map((r) => <li key={r.id}>{r.name}</li>)}</ul>;\n}\n"),
+            ("src/hook.ts", "export function Helper(xs) {\n  let n = 0;\n  n += xs.length;\n  return n;\n}\n"),
+        ),
     ),
 ]
 

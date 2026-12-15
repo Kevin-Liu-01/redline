@@ -1,6 +1,6 @@
 # Rules
 
-redline ships 154 rules. Each one explains itself inline; this page lists them all.
+redline ships 155 rules. Each one explains itself inline; this page lists them all.
 
 ## AI tells
 
@@ -176,6 +176,7 @@ redline ships 154 rules. Each one explains itself inline; this page lists them a
 
 | id | rule | severity | languages | why |
 |---|---|---|---|---|
+| `component-let` | Reassigned let in a component | medium | ts | A component runs top to bottom on every render, so a `let` there starts over each time. Values built by reassigning it in branches are hard to follow, and writes from handlers are lost on the next render. |
 | `effect-fetch` | Data fetching in useEffect | medium | ts | Fetching in an effect races when props change quickly, double-fetches in Strict Mode and has no cache. |
 | `effect-no-deps` | useEffect without dependencies | medium | ts | An effect with no dependency array runs after every render. It's a common source of loops and wasted work. |
 | `index-as-key` | Index as React key | medium | ts | When items move or are removed, index keys make React reuse the wrong component state; random keys remount every render. |
