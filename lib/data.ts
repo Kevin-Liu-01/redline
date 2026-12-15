@@ -19,7 +19,8 @@ export const RULES: Rule[] = (data.rules as Rule[]).slice().sort(
 );
 export const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]));
 export const REPO = "https://github.com/Kevin-Liu-01/redline";
-export const SITE = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+// The one origin for every self-URL crawlers read. A literal: Vercel's production URL can be any of the project's domains.
+export const SITE = "https://redline.kevinliu.studio";
 
 const LANG_NAMES: Record<string, string> = { ts: "TypeScript and JavaScript", py: "Python", c: "Go, Rust, Java, C and similar", sh: "Shell, YAML and config", sql: "SQL", text: "Markdown, JSON and text", "*": "Any file" };
 export const languageNames = (langs: string[]) => langs.map((l) => LANG_NAMES[l] ?? l).join(", ");
