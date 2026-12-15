@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import hero from "@/app/_data/hero.json";
 import type { HeroCard } from "@/lib/hero-diffs";
+import { Icon } from "@/components/icon";
 
 /* Where diff windows may appear, in percent of the hero: the margins around the headline and the input.
    Top slots hang from their top edge; bottom slots stand on their bottom edge, so an opened comment grows into the hero, never out of it. */
@@ -118,7 +119,7 @@ export function DiffAreas({ cards, css }: { cards: HeroCard[]; css: string }) {
         const cls = `diff-area ${c.severity}${hot === nt.key ? " hot" : ""}${nt.leaving ? " leaving" : ""}`;
         return (
           <div key={nt.key} className={cls} style={{ left: `${slot.x}%`, top: slot.top === undefined ? undefined : `${slot.top}%`, bottom: slot.bottom === undefined ? undefined : `${slot.bottom}%` }} onPointerEnter={() => enter(nt.key)} onPointerLeave={() => leave(nt.key)}>
-            <div className="da-head"><span className={`sev ${c.severity}`} /><span className="da-rule">{c.rule}</span><span className="da-where">{hero.path.split("/").pop()}:{c.line}</span></div>
+            <div className="da-head"><Icon name={`c-${c.category}`} className="cicon da-icon" /><span className="da-rule">{c.rule}</span><span className="da-where">{hero.path.split("/").pop()}:{c.line}</span></div>
             <PierreCode card={c} css={css}>
               <div slot={`annotation-additions-${c.line}`} className="da-note">
                 <div className="da-note-in">
@@ -138,7 +139,7 @@ export function DiffAreas({ cards, css }: { cards: HeroCard[]; css: string }) {
 export function DiffShowcase({ card, css }: { card: HeroCard; css: string }) {
   return (
     <div className="da-show">
-      <div className="da-head"><span className={`sev ${card.severity}`} /><span className="da-rule">{hero.path}</span><span className="da-where">line {card.line}</span></div>
+      <div className="da-head"><Icon name={`c-${card.category}`} className="cicon da-icon" /><span className="da-rule">{hero.path}</span><span className="da-where">line {card.line}</span></div>
       <PierreCode card={card} css={css}>
         <div slot={`annotation-additions-${card.line}`} className="da-note">
           <div className="da-note-in">

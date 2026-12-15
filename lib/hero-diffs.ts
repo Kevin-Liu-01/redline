@@ -1,5 +1,6 @@
 import { preloadPatchDiff } from "@pierre/diffs/ssr";
 import hero from "@/app/_data/hero.json";
+import { RULES } from "@/lib/data";
 
 /*
  * The hero's diff windows, rendered by Pierre's diffs library (@pierre/diffs, Apache-2.0) at build time: real
@@ -9,7 +10,7 @@ import hero from "@/app/_data/hero.json";
  */
 type Row = { tag: string; n: number | null; o: number | null; text: string; spans?: number[][] };
 export type HeroCard = {
-  rule: string; title: string; severity: string; line: number; html: string; spans: number[][];
+  rule: string; title: string; severity: string; category: string; line: number; html: string; spans: number[][];
   notes: { rule: string; title: string; severity: string; message: string }[];
 };
 
@@ -41,7 +42,8 @@ export function heroDiffs() {
         if (!css && start >= 0) css = html.slice(html.indexOf(">", start) + 1, end - "</style>".length);
         const own = start >= 0 ? html.slice(end) : html;
         const flagged = rows.find((r) => r.n === s.line);
-        return { rule: s.rule, title: s.title, severity: s.severity, line: s.line, html: own, spans: flagged?.spans ?? [], notes: s.notes };
+        const category = RULES.find((r) => r.id === s.rule)?.category ?? "design";
+        return { rule: s.rule, title: s.title, severity: s.severity, category, line: s.line, html: own, spans: flagged?.spans ?? [], notes: s.notes };
       }),
     );
     return { css, cards };

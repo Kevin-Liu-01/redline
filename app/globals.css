@@ -181,6 +181,7 @@ em .win .glyph { -webkit-text-stroke-color: color-mix(in srgb, var(--red) 45%, t
 .diff-area { --da-bg: var(--raise); position: absolute; width: min(350px, 23.5vw); border-radius: 10px; background: var(--da-bg); overflow: hidden; text-align: left; pointer-events: auto; animation: area-in 8.4s var(--ease) both;
   transition: scale 260ms var(--ease), opacity 220ms var(--ease), filter 220ms var(--ease); }
 .da-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); font: 500 11px/1 var(--font-mono), monospace; color: var(--ink-2); }
+.da-head .da-icon { width: 16px; height: 16px; margin: -2px 0; }
 .da-rule { color: var(--ink); }
 .da-where { margin-left: auto; color: var(--ink-3); }
 .da-code { display: block; padding: 4px 0; }
